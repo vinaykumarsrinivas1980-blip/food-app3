@@ -1,182 +1,67 @@
+// @ts-check
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import multer from "multer";
 import dotenv from "dotenv";
 import pino from "pino";
-import { z } from "zod";
 import fs from "fs";
 import path from "path";
 import { pathToFileURL } from "url";
+import { z } from "zod";
 
-dotenv.config();
+import {
+  MAX_UPLOAD_BYTES,
+  envSchema,
+  resolveCorsOrigin,
+} from "./src/config.js";
+import { createErrorHandler, notFoundHandler } from "./src/errors.js";
+import {
+  fetchWithTimeoutAndRetry,
+  runDirectGeminiVision,
+} from "./src/gemini_vision.js";
+import { createRateLimiter } from "./src/rate_limiter.js";
+import {
+  analyzeMealQuerySchema,
+  uploadedFileSchema,
+  upstreamMealOutputSchema,
+  validateImageBufferContent,
+} from "./src/schemas.js";
 
-const DEFAULT_WORKSPACE_NAME = "vinays-workspace-qo2yi";
-const DEFAULT_WORKFLOW_ID = "indian-meal-nutrition-json-analyzer-1785338666664";
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+dotenv.config({ quiet: true });
 
-const ALLOWED_IMAGE_MIME_TYPES = new Set([
-  "image/jpeg",
-  "image/jpg",
-  "image/png",
-  "image/webp",
-  "image/heic",
-  "image/heif",
-  "application/octet-stream",
-]);
-
-const envSchema = z.object({
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  ROBOFLOW_API_KEY: z.string().optional(),
-  GEMINI_API_KEY: z.string().optional(),
-  ROBOFLOW_WORKSPACE: z.string().min(1).default(DEFAULT_WORKSPACE_NAME),
-  ROBOFLOW_WORKFLOW_ID: z.string().min(1).default(DEFAULT_WORKFLOW_ID),
-  LOG_LEVEL: z
-    .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
-    .default("info"),
-});
-
-const uploadedFileSchema = z.object({
-  path: z.string().min(1),
-  size: z.number().int().positive(),
-  mimetype: z
-    .string()
-    .refine((mime) => ALLOWED_IMAGE_MIME_TYPES.has(mime.toLowerCase()), {
-      message: "Unsupported image MIME type.",
-    }),
-});
+export { runDirectGeminiVision };
 
 export const logger = pino({
   name: "indian-meal-nutrition-backend",
   level: process.env.LOG_LEVEL || "info",
 });
 
+/**
+ * Logs structured JSON events via pino.
+ * @param {string} level
+ * @param {string} message
+ * @param {Record<string, unknown>} [meta]
+ */
 export function logEvent(level, message, meta = {}) {
-  const fn = typeof logger[level] === "function" ? logger[level].bind(logger) : logger.info.bind(logger);
+  const loggerMap = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (logger));
+  const candidate = loggerMap[level];
+  const fn =
+    typeof candidate === "function"
+      ? candidate.bind(logger)
+      : logger.info.bind(logger);
   fn(meta, message);
 }
 
-export async function runDirectGeminiVision(
-  base64Image,
-  { apiKey, fetchImpl = fetch } = {}
-) {
-  if (!apiKey) return null;
-
-  const prompt = `You are an expert Indian nutrition analyst and computer-vision food inspector trained on regional Indian cuisines including North Indian, South Indian, Bengali, Gujarati, Punjabi, Maharashtrian, street food, and common home-cooked meals.
-
-Given one image of a plate, thali, bowl, cooking pot, or meal, analyze the visible food and return STRICT JSON ONLY. Do not include markdown fences, prose, comments, or explanations outside JSON.
-
-TASKS:
-1. Detect every distinct visible food item.
-2. Classify each item by its most specific likely Indian dish name.
-3. Estimate portion size and visible remaining weight using visual cues.
-4. Convert volume to weight using reasonable Indian food density references.
-5. Estimate calories and macros using IFCT 2017 or USDA style per 100g values.
-6. Include uncertainty honestly.
-
-SCALE AND WEIGHT RULES:
-- If a reference object is visible, use it for scale and set scale_reference to detected_object.
-- If no reference object is visible, assume a standard Indian thali plate of 26 to 28 cm diameter and set scale_reference to assumed_plate.
-- Flatbreads: estimate as cylinder from diameter and average thickness.
-- Curries or gravies in bowl: estimate from bowl diameter and fill height.
-
-Return exactly this JSON shape:
-{
-  "scale_reference": "detected_object or assumed_plate",
-  "reference_object": "string or null",
-  "items": [
-    {
-      "name": "specific Indian dish name",
-      "category": "grain, lentil, curry, bread, fried, dessert, beverage, salad, or other",
-      "estimated_weight_g": number,
-      "estimated_weight_range_g": [number, number],
-      "calories_kcal": number,
-      "protein_g": number,
-      "carbs_g": number,
-      "fat_g": number,
-      "fiber_g": number,
-      "confidence": "low, medium, or high",
-      "notes": "string or null"
-    }
-  ],
-  "meal_totals": {
-    "total_weight_g": number,
-    "total_calories_kcal": number,
-    "total_protein_g": number,
-    "total_carbs_g": number,
-    "total_fat_g": number,
-    "total_fiber_g": number
-  },
-  "disclaimer": "Estimates derived from visual portion analysis and standard Indian food composition tables (IFCT/USDA)."
-}`;
-
-  const candidateModels = ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-2.0-flash"];
-  for (const model of candidateModels) {
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      const response = await fetchImpl(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: "image/jpeg", data: base64Image } },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.2,
-            response_mime_type: "application/json",
-          },
-        }),
-      });
-
-      if (response.ok) {
-        const body = await response.json();
-        const candidate = body.candidates?.[0];
-        const rawText = candidate?.content?.parts?.[0]?.text;
-        if (rawText) {
-          const parsed = JSON.parse(rawText.trim());
-          const items = Array.isArray(parsed.items) ? parsed.items : [];
-          const hasFood = parsed.is_food !== false && items.length > 0;
-          return {
-            success: hasFood,
-            is_food: hasFood,
-            ...(hasFood
-              ? {}
-              : {
-                  error:
-                    "No food detected in this image. Please upload a clear photo of your meal.",
-                }),
-            scale_reference: parsed.scale_reference || "assumed_plate",
-            reference_object: parsed.reference_object || null,
-            items,
-            meal_totals: parsed.meal_totals || {
-              total_weight_g: 0,
-              total_calories_kcal: 0,
-              total_protein_g: 0,
-              total_carbs_g: 0,
-              total_fat_g: 0,
-              total_fiber_g: 0,
-            },
-            disclaimer:
-              parsed.disclaimer ||
-              "Estimates derived from visual portion analysis.",
-          };
-        }
-      }
-    } catch (e) {
-      logEvent("warn", "Direct Gemini fallback model failed", {
-        model,
-        error: e.message,
-      });
-    }
-  }
-  return null;
-}
-
+/**
+ * Creates the Express application with injected configuration and fetch implementation.
+ * @param {{
+ *   fetchImpl?: typeof fetch;
+ *   uploadDir?: string;
+ *   env?: Record<string, string | undefined>;
+ *   maxUploadBytes?: number;
+ * }} [options]
+ */
 export function createApp({
   fetchImpl = fetch,
   uploadDir = "uploads/",
@@ -203,8 +88,12 @@ export function createApp({
   }
 
   app.use(helmet({ crossOriginResourcePolicy: false }));
-  // Enable full CORS for web browser clients (Flutter web on Edge/Chrome)
-  app.use(cors({ origin: "*" }));
+  app.use(
+    cors({
+      origin: resolveCorsOrigin(parsedEnv.CORS_ORIGINS),
+      methods: ["GET", "POST", "OPTIONS"],
+    })
+  );
   app.use(express.json({ limit: "2mb" }));
   app.use((req, res, next) => {
     const start = Date.now();
@@ -222,7 +111,12 @@ export function createApp({
 
   const upload = multer({
     dest: uploadDir,
-    limits: { fileSize: maxUploadBytes },
+    limits: { fileSize: maxUploadBytes, files: 1 },
+  });
+
+  const analyzeRateLimiter = createRateLimiter({
+    windowMs: parsedEnv.RATE_LIMIT_WINDOW_MS,
+    maxRequests: parsedEnv.RATE_LIMIT_MAX,
   });
 
   const healthPayload = () => ({
@@ -237,23 +131,26 @@ export function createApp({
     },
   });
 
-  app.get("/", (req, res) => {
-    res.json(healthPayload());
-  });
-
-  app.get("/health", (req, res) => {
-    res.json(healthPayload());
-  });
-
-  app.get("/metrics", (req, res) => {
+  app.get("/", (_req, res) => res.json(healthPayload()));
+  app.get("/health", (_req, res) => res.json(healthPayload()));
+  app.get("/metrics", (_req, res) => {
     res.json({
       uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
       ...metrics,
     });
   });
 
-  app.post("/analyze-meal", upload.any(), async (req, res) => {
+  app.post("/analyze-meal", analyzeRateLimiter, upload.any(), async (req, res) => {
     metrics.analyzeMealTotal += 1;
+
+    const queryResult = analyzeMealQuerySchema.safeParse(req.query);
+    if (!queryResult.success) {
+      metrics.analyzeMealErrors += 1;
+      return res.status(400).json({
+        success: false,
+        error: queryResult.error.issues[0]?.message || "Invalid query parameters.",
+      });
+    }
 
     if (!parsedEnv.ROBOFLOW_API_KEY) {
       metrics.analyzeMealErrors += 1;
@@ -263,22 +160,33 @@ export function createApp({
       });
     }
 
-    const uploadedFile = req.file || (req.files && req.files[0]);
+    const files = Array.isArray(req.files) ? req.files : req.file ? [req.file] : [];
+    const uploadedFile = files[0];
     if (!uploadedFile) {
       metrics.analyzeMealErrors += 1;
       return res.status(400).json({ success: false, error: "No image uploaded" });
     }
 
+    const cleanupFile = () => {
+      if (uploadedFile?.path && fs.existsSync(uploadedFile.path)) {
+        try {
+          fs.unlinkSync(uploadedFile.path);
+        } catch (err) {
+          logEvent("error", "Failed to delete temp file", {
+            file: path.basename(uploadedFile.path),
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+    };
+
     const validatedFile = uploadedFileSchema
-      .extend({
-        size: z.number().int().positive().max(maxUploadBytes),
-      })
+      .extend({ size: z.number().int().positive().max(maxUploadBytes) })
       .safeParse(uploadedFile);
+
     if (!validatedFile.success) {
       metrics.analyzeMealErrors += 1;
-      if (fs.existsSync(uploadedFile.path)) {
-        fs.unlinkSync(uploadedFile.path);
-      }
+      cleanupFile();
       return res.status(400).json({
         success: false,
         error: validatedFile.error.issues[0]?.message || "Invalid uploaded file.",
@@ -286,28 +194,39 @@ export function createApp({
     }
 
     try {
-      const imageBuffer = fs.readFileSync(uploadedFile.path);
-      const base64Image = imageBuffer.toString("base64");
+      const imageBuffer = fs.readFileSync(validatedFile.data.path);
+      const contentCheck = validateImageBufferContent(
+        imageBuffer,
+        validatedFile.data.mimetype
+      );
+      if (!contentCheck.valid) {
+        metrics.analyzeMealErrors += 1;
+        return res.status(400).json({
+          success: false,
+          error: contentCheck.reason || "Invalid image content.",
+        });
+      }
 
-      const response = await fetchImpl(
+      const base64Image = imageBuffer.toString("base64");
+      const response = await fetchWithTimeoutAndRetry(
         `https://detect.roboflow.com/infer/workflows/${workspaceName}/${workflowId}`,
         {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             api_key: parsedEnv.ROBOFLOW_API_KEY,
-            inputs: {
-              image: {
-                type: "base64",
-                value: base64Image,
-              },
-            },
+            inputs: { image: { type: "base64", value: base64Image } },
           }),
+        },
+        {
+          fetchImpl,
+          timeoutMs: parsedEnv.UPSTREAM_TIMEOUT_MS,
+          maxRetries: parsedEnv.UPSTREAM_MAX_RETRIES,
+          logEvent,
         }
       );
 
+      /** @type {any} */
       const result = await response.json();
 
       if (!response.ok) {
@@ -319,6 +238,9 @@ export function createApp({
           const directResult = await runDirectGeminiVision(base64Image, {
             apiKey: parsedEnv.GEMINI_API_KEY,
             fetchImpl,
+            timeoutMs: parsedEnv.UPSTREAM_TIMEOUT_MS,
+            maxRetries: parsedEnv.UPSTREAM_MAX_RETRIES,
+            logEvent,
           });
           if (directResult && directResult.success) {
             metrics.analyzeMealFallback += 1;
@@ -330,7 +252,6 @@ export function createApp({
         metrics.analyzeMealErrors += 1;
         let friendlyMessage =
           "Meal analysis failed. Please try again or use text entry.";
-
         const rawErrorStr =
           typeof result === "string" ? result : JSON.stringify(result);
         if (rawErrorStr.includes("max_tokens")) {
@@ -346,9 +267,11 @@ export function createApp({
         });
       }
 
-      const output = result.outputs?.[0] || result[0] || result;
+      const rawOutput = result?.outputs?.[0] || result?.[0] || result;
+      const validatedOutput = upstreamMealOutputSchema.safeParse(rawOutput);
+      const output = validatedOutput.success ? validatedOutput.data : rawOutput;
 
-      if (output.json_parse_error === true) {
+      if (output?.json_parse_error === true) {
         metrics.analyzeMealErrors += 1;
         return res.json({
           success: false,
@@ -356,8 +279,8 @@ export function createApp({
         });
       }
 
-      const items = Array.isArray(output.items) ? output.items : [];
-      const hasFood = output.is_food !== false && items.length > 0;
+      const items = Array.isArray(output?.items) ? output.items : [];
+      const hasFood = output?.is_food !== false && items.length > 0;
 
       if (!hasFood) {
         return res.json({
@@ -365,11 +288,11 @@ export function createApp({
           is_food: false,
           error:
             "No food detected in this image. Please upload a clear photo of your meal.",
-          scale_reference: output.scale_reference,
-          reference_object: output.reference_object,
+          scale_reference: output?.scale_reference,
+          reference_object: output?.reference_object,
           items: [],
-          meal_totals: output.meal_totals,
-          disclaimer: output.disclaimer,
+          meal_totals: output?.meal_totals,
+          disclaimer: output?.disclaimer,
         });
       }
 
@@ -377,75 +300,28 @@ export function createApp({
       return res.json({
         success: true,
         is_food: true,
-        scale_reference: output.scale_reference,
-        reference_object: output.reference_object,
+        scale_reference: output?.scale_reference,
+        reference_object: output?.reference_object,
         items,
-        meal_totals: output.meal_totals,
-        disclaimer: output.disclaimer,
+        meal_totals: output?.meal_totals,
+        disclaimer: output?.disclaimer,
       });
     } catch (err) {
       metrics.analyzeMealErrors += 1;
-      logEvent("error", "analyze-meal failed", { error: err.message });
+      logEvent("error", "analyze-meal failed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
       return res.status(500).json({
         success: false,
         error: "Unable to analyze meal image right now. Please try again.",
       });
     } finally {
-      if (uploadedFile && fs.existsSync(uploadedFile.path)) {
-        try {
-          fs.unlinkSync(uploadedFile.path);
-        } catch (e) {
-          logEvent("error", "Failed to delete temp file", {
-            file: path.basename(uploadedFile.path),
-            error: e.message,
-          });
-        }
-      }
+      cleanupFile();
     }
   });
 
-  app.use((req, res) => {
-    res.status(404).json({
-      success: false,
-      error: `Route not found: ${req.method} ${req.path}`,
-    });
-  });
-
-  app.use((err, req, res, _next) => {
-    if (err instanceof multer.MulterError) {
-      metrics.analyzeMealErrors += 1;
-      const status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
-      const message =
-        err.code === "LIMIT_FILE_SIZE"
-          ? "Uploaded image exceeds the maximum allowed size."
-          : err.message;
-      logEvent("warn", "multer_upload_rejected", {
-        code: err.code,
-        path: req.path,
-        status,
-      });
-      return res.status(status).json({ success: false, error: message });
-    }
-
-    if (err instanceof SyntaxError && "body" in err) {
-      logEvent("warn", "invalid_json_body", { path: req.path });
-      return res.status(400).json({
-        success: false,
-        error: "Invalid JSON request body.",
-      });
-    }
-
-    metrics.unhandledErrors += 1;
-    logEvent("error", "unhandled_request_error", {
-      method: req.method,
-      path: req.path,
-      error: err?.message || "Unknown error",
-    });
-    return res.status(500).json({
-      success: false,
-      error: "Internal server error.",
-    });
-  });
+  app.use(notFoundHandler);
+  app.use(createErrorHandler({ metrics, logEvent }));
 
   return app;
 }
@@ -457,8 +333,7 @@ const isDirectExecution =
 if (isDirectExecution) {
   const PORT = process.env.PORT || 3000;
   const app = createApp();
-  // Bind to 0.0.0.0 to support both IPv4 (127.0.0.1) and IPv6 (::1) localhost resolutions
-  app.listen(PORT, "0.0.0.0", () => {
+  app.listen(Number(PORT), "0.0.0.0", () => {
     logEvent("info", "Node Express backend listening", { port: PORT });
   });
 }

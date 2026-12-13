@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:health/utils/app_exception.dart';
 import 'package:health/utils/app_logger.dart';
 import 'package:health/utils/error_formatter.dart' as app_errors;
 import 'package:health/utils/error_reporter.dart';
@@ -88,6 +89,22 @@ void main() {
       expect(
         app_errors.ErrorFormatter.toUserMessage(Exception('Invalid password')),
         'Invalid password',
+      );
+      expect(
+        app_errors.ErrorFormatter.toUserMessage(
+          const ApiAppException('Backend busy', statusCode: 503),
+        ),
+        'Backend busy',
+      );
+      expect(
+        app_errors.ErrorFormatter.toUserMessage(const NetworkAppException()),
+        contains('Network unavailable'),
+      );
+      expect(
+        app_errors.ErrorFormatter.toUserMessage(
+          const ValidationAppException('Invalid weight'),
+        ),
+        'Invalid weight',
       );
     });
   });

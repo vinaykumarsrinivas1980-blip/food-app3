@@ -47,13 +47,16 @@ class GeminiFoodDetector implements FoodDetector {
     for (final model in candidateModels) {
       try {
         final uri = Uri.parse(
-          'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$_apiKey',
+          'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
         );
 
         final response = await _client
             .post(
               uri,
-              headers: const {'Content-Type': 'application/json'},
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': _apiKey,
+              },
               body: jsonEncode({
                 'contents': [
                   {

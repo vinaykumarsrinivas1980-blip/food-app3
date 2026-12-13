@@ -133,14 +133,17 @@ Provide a detailed, highly accurate, structured answer using bullet points, spec
 
     for (final model in candidateModels) {
       final uri = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey',
+        'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
       );
 
       try {
         final response = await http
             .post(
               uri,
-              headers: const {'Content-Type': 'application/json'},
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey,
+              },
               body: jsonEncode({
                 'contents': [
                   {

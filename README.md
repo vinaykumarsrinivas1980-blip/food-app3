@@ -75,6 +75,9 @@ Secrets are never committed to source control. Copy the example files and inject
 | `ROBOFLOW_WORKSPACE` | Optional | Roboflow workspace slug (defaults to `vinays-workspace-qo2yi`). |
 | `ROBOFLOW_WORKFLOW_ID` | Optional | Roboflow workflow ID. |
 | `PORT` | Optional | Express server listening port (default `3000`). |
+| `CORS_ORIGINS` | Optional | Comma-separated CORS origin allowlist (default `*`). |
+| `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS` | Optional | Per-IP `/analyze-meal` request limit and window (default `60` req / `60000` ms). |
+| `UPSTREAM_TIMEOUT_MS`, `UPSTREAM_MAX_RETRIES` | Optional | Timeout and transient-5xx retry budget for Roboflow/Gemini calls (default `15000` ms, `1` retry). |
 
 ---
 
@@ -92,6 +95,7 @@ docker compose up --build
 
 - Web UI: `http://localhost:8080`
 - Backend Health & Metrics: `http://localhost:3000/health` and `http://localhost:3000/metrics`
+- Cloud / Kubernetes IaC: see [`infra/README.md`](infra/README.md) for Terraform (`infra/terraform`) and Helm (`infra/helm/arti-health`) deployments.
 
 ### Option 2: Local Development
 

@@ -27,12 +27,17 @@ import 'food_scanner_screen.dart';
 
 part 'home/calz_home_view.dart';
 part 'home/calz_home_widgets.dart';
+part 'home/calz_week_strip.dart';
 part 'home/home_activity_cards.dart';
 part 'home/home_hydration_sheet.dart';
 part 'home/home_nav_bar.dart';
 part 'home/home_profile_actions.dart';
+part 'home/home_profile_dialogs.dart';
 part 'home/home_profile_sheet.dart';
+part 'home/home_profile_widgets.dart';
 part 'home/home_progress_cards.dart';
+part 'home/home_weight_chart.dart';
+part 'home/home_workout_card.dart';
 
 const List<BoxShadow> _softCardShadow = [
   BoxShadow(color: Color(0x12000000), blurRadius: 22, offset: Offset(0, 10)),

@@ -59,12 +59,15 @@ extension _FoodServiceParsers on FoodService {
     final mimeType = _guessMimeType(imagePath);
     final uri = Uri.parse(
       'https://generativelanguage.googleapis.com/v1beta/models/'
-      '$_geminiModel:generateContent?key=$_geminiApiKey',
+      '$_geminiModel:generateContent',
     );
 
     final response = await _client.post(
       uri,
-      headers: const {'Content-Type': 'application/json'},
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': _geminiApiKey,
+      },
       body: jsonEncode({
         'contents': [
           {

@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-web
+  labels:
+    app.kubernetes.io/name: arti-health-web
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .Values.service.webPort }}
+      targetPort: http
+  selector:
+    app.kubernetes.io/name: arti-health-web
+    app.kubernetes.io/instance: {{ .Release.Name }}

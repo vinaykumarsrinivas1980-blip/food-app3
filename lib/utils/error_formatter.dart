@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'app_exception.dart';
 import 'app_logger.dart';
 
 /// Translates exceptions into safe, user-facing messages while logging details.
@@ -20,6 +21,9 @@ class ErrorFormatter {
       stackTrace: stackTrace,
     );
 
+    if (error is AppException) {
+      return error.message;
+    }
     if (error is TimeoutException) {
       return 'The request timed out. Please check your connection and try again.';
     }

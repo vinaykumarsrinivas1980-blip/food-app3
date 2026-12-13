@@ -1,0 +1,6 @@
+apiVersion: v2
+name: arti-health
+description: Helm chart for ARTI Health Flutter Web frontend and Node.js nutrition proxy backend
+type: application
+version: 0.1.0
+appVersion: "1.1.0"

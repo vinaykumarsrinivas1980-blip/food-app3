@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import '../services/calz_ai_coach_service.dart';
+import 'calz_ai_coach_widgets.dart';
 import 'calz_mascot_widget.dart';
 
 class CalzAICoachSheet extends StatefulWidget {
@@ -119,7 +120,6 @@ class _CalzAICoachSheetState extends State<CalzAICoachSheet> {
       ),
       child: Column(
         children: [
-          // Drag Handle
           const SizedBox(height: 12),
           Container(
             width: 48,
@@ -130,8 +130,6 @@ class _CalzAICoachSheetState extends State<CalzAICoachSheet> {
             ),
           ),
           const SizedBox(height: 12),
-
-          // Header with Mascot
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20.0),
             child: Row(
@@ -142,10 +140,10 @@ class _CalzAICoachSheetState extends State<CalzAICoachSheet> {
                   child: CalzMascotWidget(size: 54),
                 ),
                 const SizedBox(width: 12),
-                Expanded(
+                const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
+                    children: [
                       Text(
                         'Calz AI Health Coach',
                         style: TextStyle(
@@ -176,35 +174,33 @@ class _CalzAICoachSheetState extends State<CalzAICoachSheet> {
             ),
           ),
           const Divider(color: Color(0xFFE6E0D7), height: 24),
-
-          // Quick Action Chips
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             child: Row(
               children: [
-                _buildPromptChip(
-                  'ðŸ½ï¸ What to eat for dinner?',
-                  () => _handleSendMessage(
+                CalzCoachPromptChip(
+                  label: 'What to eat for dinner?',
+                  onTap: () => _handleSendMessage(
                     'What should I eat for dinner tonight?',
                   ),
                 ),
                 const SizedBox(width: 8),
-                _buildPromptChip(
-                  'ðŸƒ Am I on track with steps?',
-                  () => _handleSendMessage(
+                CalzCoachPromptChip(
+                  label: 'Am I on track with steps?',
+                  onTap: () => _handleSendMessage(
                     'Am I on track for my step goal today?',
                   ),
                 ),
                 const SizedBox(width: 8),
-                _buildPromptChip(
-                  'ðŸ’§ Hydration status',
-                  () => _handleSendMessage('How is my hydration today?'),
+                CalzCoachPromptChip(
+                  label: 'Hydration status',
+                  onTap: () => _handleSendMessage('How is my hydration today?'),
                 ),
                 const SizedBox(width: 8),
-                _buildPromptChip(
-                  'âŒš Check ESP32 Vitals',
-                  () => _handleSendMessage(
+                CalzCoachPromptChip(
+                  label: 'Check ESP32 Vitals',
+                  onTap: () => _handleSendMessage(
                     'Summarize my ESP32 heart rate and health readings.',
                   ),
                 ),
@@ -212,29 +208,21 @@ class _CalzAICoachSheetState extends State<CalzAICoachSheet> {
             ),
           ),
           const SizedBox(height: 12),
-
-          // Messages List
           Expanded(
             child: ListView.builder(
               controller: _scrollController,
               padding: const EdgeInsets.all(16.0),
               itemCount: _messages.length,
               itemBuilder: (context, index) {
-                final msg = _messages[index];
-                return _buildMessageBubble(msg);
+                return CalzCoachMessageBubble(message: _messages[index]);
               },
             ),
           ),
-
-          // Loading indicator
           if (_isLoading)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 20.0,
-                vertical: 8.0,
-              ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
               child: Row(
-                children: const [
+                children: [
                   SizedBox(
                     width: 16,
                     height: 16,
@@ -259,8 +247,6 @@ class _CalzAICoachSheetState extends State<CalzAICoachSheet> {
                 ],
               ),
             ),
-
-          // Input Box
           Container(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             decoration: const BoxDecoration(
@@ -313,88 +299,6 @@ class _CalzAICoachSheetState extends State<CalzAICoachSheet> {
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPromptChip(String label, VoidCallback onTap) {
-    return ActionChip(
-      label: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: Color(0xFF111111),
-        ),
-      ),
-      backgroundColor: Colors.white,
-      side: const BorderSide(color: Color(0xFFE0D8CE)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      onPressed: onTap,
-    );
-  }
-
-  Widget _buildMessageBubble(CalzChatMessage msg) {
-    final isUser = msg.isUser;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0),
-      child: Row(
-        mainAxisAlignment: isUser
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!isUser) ...[
-            const CircleAvatar(
-              radius: 16,
-              backgroundColor: Color(0xFFFFF0E6),
-              child: Icon(
-                Icons.auto_awesome_rounded,
-                size: 16,
-                color: Color(0xFFFF7A59),
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Flexible(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: isUser ? const Color(0xFFFF7A59) : Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(20),
-                  topRight: const Radius.circular(20),
-                  bottomLeft: Radius.circular(isUser ? 20 : 4),
-                  bottomRight: Radius.circular(isUser ? 4 : 20),
-                ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x0A000000),
-                    blurRadius: 8,
-                    offset: Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Text(
-                msg.text,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.4,
-                  color: isUser ? Colors.white : const Color(0xFF111111),
-                  fontWeight: isUser ? FontWeight.w600 : FontWeight.w400,
-                ),
-              ),
-            ),
-          ),
-          if (isUser) ...[
-            const SizedBox(width: 8),
-            const CircleAvatar(
-              radius: 16,
-              backgroundColor: Color(0xFF111111),
-              child: Icon(Icons.person_rounded, size: 16, color: Colors.white),
-            ),
-          ],
         ],
       ),
     );

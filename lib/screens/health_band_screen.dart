@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/esp32_health_band_service.dart';
 
 part 'health_band_widgets.dart';
+part 'health_band_telemetry.dart';
 
 class HealthBandScreen extends StatefulWidget {
   const HealthBandScreen({super.key});

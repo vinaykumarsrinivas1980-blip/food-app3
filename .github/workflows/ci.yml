@@ -31,9 +31,11 @@ jobs:
         run: npm ci
 
       - name: Lint JavaScript & TypeScript
-        run: npm run lint
+        run: |
+          npm run lint
+          npm --prefix backend_node run lint
 
-      - name: Typecheck TypeScript tests
+      - name: Typecheck TypeScript and backend JavaScript
         run: npm run typecheck
 
       - name: Audit root dependencies
@@ -205,9 +207,29 @@ jobs:
         if: ${{ always() }}
         run: docker compose down -v --remove-orphans
 
+  iac-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Validate Terraform formatting and configuration
+        run: |
+          terraform fmt -check -recursive infra/terraform
+          terraform -chdir=infra/terraform init -backend=false
+          terraform -chdir=infra/terraform validate
+
+      - uses: azure/setup-helm@v4
+
+      - name: Lint Helm chart
+        run: helm lint infra/helm/arti-health
+
   deploy:
     name: Package & Publish Release
-    needs: [lint-and-security, backend, flutter, e2e-and-playwright, docker]
+    needs: [lint-and-security, backend, flutter, e2e-and-playwright, docker, iac-validate]
     if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-latest
     environment: production

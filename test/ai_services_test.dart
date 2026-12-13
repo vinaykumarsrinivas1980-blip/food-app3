@@ -29,6 +29,8 @@ void main() {
 
       final mockClient = MockClient((request) async {
         expect(request.url.host, 'generativelanguage.googleapis.com');
+        expect(request.url.queryParameters.containsKey('key'), isFalse);
+        expect(request.headers['x-goog-api-key'], isNotEmpty);
         return http.Response(
           jsonEncode({
             'candidates': [

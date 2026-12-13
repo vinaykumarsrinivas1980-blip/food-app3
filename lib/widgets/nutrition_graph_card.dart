@@ -2,6 +2,7 @@ import 'dart:math' as math;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import '../services/food_log_service.dart';
+import 'nutrition_graph_parts.dart';
 
 class NutritionGraphCard extends StatefulWidget {
   const NutritionGraphCard({super.key});
@@ -302,7 +303,7 @@ class _NutritionGraphCardState extends State<NutritionGraphCard> {
                     width: 90,
                     height: 90,
                     child: CustomPaint(
-                      painter: _MacroDonutPainter(
+                      painter: MacroDonutPainter(
                         proteinRatio: totalProtein > 0 ? 0.3 : 0.33,
                         carbsRatio: totalCarbs > 0 ? 0.45 : 0.33,
                         fatRatio: totalFat > 0 ? 0.25 : 0.34,
@@ -330,7 +331,7 @@ class _NutritionGraphCardState extends State<NutritionGraphCard> {
                   Expanded(
                     child: Column(
                       children: [
-                        _MacroIndicatorRow(
+                        MacroIndicatorRow(
                           label: 'Carbs',
                           value:
                               '${totalCarbs > 0 ? totalCarbs.round() : 145}g',
@@ -338,7 +339,7 @@ class _NutritionGraphCardState extends State<NutritionGraphCard> {
                           percent: 0.50,
                         ),
                         const SizedBox(height: 8),
-                        _MacroIndicatorRow(
+                        MacroIndicatorRow(
                           label: 'Protein',
                           value:
                               '${totalProtein > 0 ? totalProtein.round() : 68}g',
@@ -346,7 +347,7 @@ class _NutritionGraphCardState extends State<NutritionGraphCard> {
                           percent: 0.30,
                         ),
                         const SizedBox(height: 8),
-                        _MacroIndicatorRow(
+                        MacroIndicatorRow(
                           label: 'Fat',
                           value: '${totalFat > 0 ? totalFat.round() : 42}g',
                           color: const Color(0xFFF59E0B),
@@ -363,114 +364,4 @@ class _NutritionGraphCardState extends State<NutritionGraphCard> {
       },
     );
   }
-}
-
-class _MacroIndicatorRow extends StatelessWidget {
-  const _MacroIndicatorRow({
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.percent,
-  });
-
-  final String label;
-  final String value;
-  final Color color;
-  final double percent;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF444444),
-            ),
-          ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            color: color,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _MacroDonutPainter extends CustomPainter {
-  _MacroDonutPainter({
-    required this.proteinRatio,
-    required this.carbsRatio,
-    required this.fatRatio,
-  });
-
-  final double proteinRatio;
-  final double carbsRatio;
-  final double fatRatio;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2 - 8;
-    final strokeWidth = 12.0;
-
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-
-    double startAngle = -math.pi / 2;
-
-    // Carbs Segment
-    final carbsSweep = 2 * math.pi * carbsRatio;
-    paint.color = const Color(0xFFFF8A4C);
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      startAngle,
-      carbsSweep - 0.08,
-      false,
-      paint,
-    );
-    startAngle += carbsSweep;
-
-    // Protein Segment
-    final proteinSweep = 2 * math.pi * proteinRatio;
-    paint.color = const Color(0xFF10B981);
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      startAngle,
-      proteinSweep - 0.08,
-      false,
-      paint,
-    );
-    startAngle += proteinSweep;
-
-    // Fat Segment
-    final fatSweep = 2 * math.pi * fatRatio;
-    paint.color = const Color(0xFFF59E0B);
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      startAngle,
-      fatSweep - 0.08,
-      false,
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _MacroDonutPainter oldDelegate) => true;
 }
