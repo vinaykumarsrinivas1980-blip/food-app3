@@ -1,11 +1,11 @@
-// @ts-check
 import { z } from "zod";
 
 export const DEFAULT_WORKSPACE_NAME = "vinays-workspace-qo2yi";
-export const DEFAULT_WORKFLOW_ID = "indian-meal-nutrition-json-analyzer-1785338666664";
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const DEFAULT_WORKFLOW_ID =
+  "indian-meal-nutrition-json-analyzer-1785338666664";
+export const DEFAULT_MAX_FILE_SIZE_MB = 10;
 
-export const ALLOWED_IMAGE_MIME_TYPES = new Set([
+export const ALLOWED_IMAGE_MIME_TYPES = new Set<string>([
   "image/jpeg",
   "image/jpg",
   "image/png",
@@ -24,22 +24,43 @@ export const envSchema = z.object({
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
-  CORS_ORIGINS: z.string().default("*"),
+  CORS_ORIGINS: z.string().optional(),
+  ALLOWED_ORIGINS: z.string().optional(),
+  MAX_FILE_SIZE_MB: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(50)
+    .default(DEFAULT_MAX_FILE_SIZE_MB),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(60_000),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
-  UPSTREAM_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(15_000),
+  UPSTREAM_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(100)
+    .max(120_000)
+    .default(15_000),
   UPSTREAM_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(1),
 });
 
-/** @typedef {z.infer<typeof envSchema>} BackendEnv */
+export type BackendEnv = z.infer<typeof envSchema>;
+
+export function resolveMaxUploadBytes(env: BackendEnv): number {
+  return env.MAX_FILE_SIZE_MB * 1024 * 1024;
+}
 
 /**
- * Resolves CORS origin policy from `CORS_ORIGINS` (either `*` or comma-separated origins).
- * @param {string} rawOrigins
- * @returns {string | ((origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => void)}
+ * Resolves CORS origin policy from `CORS_ORIGINS` or `ALLOWED_ORIGINS` (`*` or comma-separated list).
  */
-export function resolveCorsOrigin(rawOrigins) {
-  const trimmed = rawOrigins.trim();
+export function resolveCorsOrigin(
+  rawOrigins?: string
+):
+  | string
+  | ((
+      origin: string | undefined,
+      cb: (err: Error | null, allow?: boolean) => void
+    ) => void) {
+  const trimmed = (rawOrigins ?? "*").trim();
   if (!trimmed || trimmed === "*") {
     return "*";
   }

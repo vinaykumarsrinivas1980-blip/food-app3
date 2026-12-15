@@ -12,7 +12,7 @@ class NutritionGraphCard extends StatefulWidget {
 }
 
 class _NutritionGraphCardState extends State<NutritionGraphCard> {
-  int _selectedDayIndex = 29; // Today default
+  int _selectedDayIndex = 29;
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -39,7 +39,6 @@ class _NutritionGraphCardState extends State<NutritionGraphCard> {
       builder: (context, snapshot) {
         final entries = snapshot.data ?? const [];
         final now = DateTime.now();
-
         final days = List.generate(30, (i) {
           return DateTime(
             now.year,
@@ -73,13 +72,8 @@ class _NutritionGraphCardState extends State<NutritionGraphCard> {
         final totalProtein = dayProtein[safeIndex];
         final totalCarbs = dayCarbs[safeIndex];
         final totalFat = dayFat[safeIndex];
-
-        final maxCal = dayCalories.reduce(math.max);
-        const targetCal = 2000.0;
-        final highestValue = math.max(maxCal, targetCal * 1.1);
-
-        final isTodaySelected = safeIndex == 29;
-        final dateLabel = isTodaySelected
+        final highestValue = math.max(dayCalories.reduce(math.max), 2200.0);
+        final dateLabel = safeIndex == 29
             ? 'Today'
             : '${days[safeIndex].day}/${days[safeIndex].month}';
 
@@ -163,130 +157,19 @@ class _NutritionGraphCardState extends State<NutritionGraphCard> {
                 ],
               ),
               const SizedBox(height: 20),
-
-              // 30-Day Horizontal Bar Chart
-              SizedBox(
-                height: 165,
-                child: SingleChildScrollView(
-                  controller: _scrollController,
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: List.generate(30, (index) {
-                      final cal = dayCalories[index];
-                      final heightFactor = highestValue > 0
-                          ? (cal / highestValue).clamp(0.05, 1.0)
-                          : 0.05;
-                      final isSelected = index == safeIndex;
-                      final isToday = index == 29;
-                      final dayDate = days[index];
-                      final dayLabel = isToday
-                          ? 'Today'
-                          : '${dayDate.day}/${dayDate.month}';
-
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _selectedDayIndex = index;
-                          });
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: SizedBox(
-                            width: 32,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                if (isSelected)
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Container(
-                                      margin: const EdgeInsets.only(bottom: 4),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 4,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF111111),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        '${cal.round()}',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                else
-                                  const SizedBox(height: 14),
-                                AnimatedContainer(
-                                  duration: const Duration(milliseconds: 250),
-                                  width: isSelected ? 18 : 12,
-                                  height: 100 * heightFactor,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.bottomCenter,
-                                      end: Alignment.topCenter,
-                                      colors: isSelected
-                                          ? [
-                                              const Color(0xFFFF6A1B),
-                                              const Color(0xFFFFB37A),
-                                            ]
-                                          : [
-                                              const Color(0xFFE2DDD5),
-                                              const Color(0xFFF4F1EC),
-                                            ],
-                                    ),
-                                    borderRadius: BorderRadius.circular(8),
-                                    boxShadow: isSelected
-                                        ? [
-                                            BoxShadow(
-                                              color: const Color(
-                                                0xFFFF6A1B,
-                                              ).withValues(alpha: 0.4),
-                                              blurRadius: 8,
-                                              offset: const Offset(0, 4),
-                                            ),
-                                          ]
-                                        : [],
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    dayLabel,
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: isSelected
-                                          ? FontWeight.bold
-                                          : FontWeight.normal,
-                                      color: isToday
-                                          ? const Color(0xFFFF6A1B)
-                                          : (isSelected
-                                                ? const Color(0xFFFF6A1B)
-                                                : const Color(0xFF8C867E)),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
+              NutritionBarStrip(
+                scrollController: _scrollController,
+                days: days,
+                dayCalories: dayCalories,
+                highestValue: highestValue,
+                selectedIndex: safeIndex,
+                onSelectDay: (index) {
+                  setState(() => _selectedDayIndex = index);
+                },
               ),
               const SizedBox(height: 20),
               const Divider(height: 1, color: Color(0xFFEEEEEE)),
               const SizedBox(height: 20),
-
-              // Macro Breakdown Section
               Text(
                 'Macronutrient Breakdown ($dateLabel)',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -295,10 +178,8 @@ class _NutritionGraphCardState extends State<NutritionGraphCard> {
                 ),
               ),
               const SizedBox(height: 14),
-
               Row(
                 children: [
-                  // Donut Ring Visualizer
                   SizedBox(
                     width: 90,
                     height: 90,
@@ -309,25 +190,18 @@ class _NutritionGraphCardState extends State<NutritionGraphCard> {
                         fatRatio: totalFat > 0 ? 0.25 : 0.34,
                       ),
                       child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'Macros',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.grey.shade700,
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          'Macros',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey.shade700,
+                          ),
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 20),
-
-                  // Legend items
                   Expanded(
                     child: Column(
                       children: [

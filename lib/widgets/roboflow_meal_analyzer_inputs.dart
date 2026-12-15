@@ -160,105 +160,11 @@ extension _RoboflowMealAnalyzerInputs on _RoboflowMealAnalyzerWidgetState {
       const SizedBox(height: 20),
 
       // Loading State
-      if (_isLoading) ...[
-        Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x12000000),
-                blurRadius: 22,
-                offset: Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Column(
-            children: const [
-              CircularProgressIndicator(
-                color: Color(0xFFFF7A59),
-                strokeWidth: 3,
-              ),
-              SizedBox(height: 16),
-              Text(
-                'Analyzing meal with AI...',
-                style: TextStyle(
-                  color: Color(0xFF111111),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              SizedBox(height: 4),
-              Text(
-                'Detecting food items, portions, and nutrition values',
-                style: TextStyle(color: Color(0xFF6F6A64), fontSize: 13),
-              ),
-            ],
-          ),
-        ),
-      ],
+      if (_isLoading) _buildLoadingStatusCard(),
 
       // Error Display
       if (_errorMessage != null) ...[
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF4EE),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFFFCCBC), width: 1.2),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFF7A59).withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  _errorMessage!.toLowerCase().contains('token') ||
-                          _errorMessage!.toLowerCase().contains('server') ||
-                          _errorMessage!.toLowerCase().contains('error')
-                      ? Icons.info_outline_rounded
-                      : Icons.no_meals_rounded,
-                  color: const Color(0xFFFF7A59),
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _errorMessage!.toLowerCase().contains('token') ||
-                              _errorMessage!.toLowerCase().contains('server') ||
-                              _errorMessage!.toLowerCase().contains('error')
-                          ? 'Analysis Notice'
-                          : 'No Food Detected',
-                      style: const TextStyle(
-                        color: Color(0xFF111111),
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _errorMessage!,
-                      style: const TextStyle(
-                        color: Color(0xFF5D4037),
-                        fontSize: 13,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+        _buildErrorStatusCard(_errorMessage!),
         const SizedBox(height: 16),
       ],
 

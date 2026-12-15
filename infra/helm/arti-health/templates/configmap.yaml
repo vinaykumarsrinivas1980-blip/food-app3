@@ -9,5 +9,6 @@ data:
   PORT: {{ .Values.service.backendPort | quote }}
   LOG_LEVEL: {{ .Values.env.logLevel | quote }}
   CORS_ORIGINS: {{ .Values.env.corsOrigins | quote }}
+  MAX_FILE_SIZE_MB: {{ .Values.env.maxFileSizeMb | quote }}
   RATE_LIMIT_MAX: {{ .Values.env.rateLimitMax | quote }}
   RATE_LIMIT_WINDOW_MS: {{ .Values.env.rateLimitWindowMs | quote }}

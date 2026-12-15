@@ -3,18 +3,17 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "allowJs": true,
-    "checkJs": true,
+    "rootDir": ".",
+    "outDir": "dist",
     "strict": true,
-    "noEmit": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
     "types": ["node"]
   },
   "include": [
-    "server.js",
-    "src/**/*.js",
-    "test/**/*.js"
+    "server.ts",
+    "src/**/*.ts",
+    "test/**/*.ts"
   ]
 }

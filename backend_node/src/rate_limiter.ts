@@ -1,13 +1,18 @@
-// @ts-check
+import type { RequestHandler } from "express";
 
-/**
- * Creates a lightweight per-IP fixed-window rate limiter middleware.
- * @param {{ windowMs: number; maxRequests: number }} options
- * @returns {import("express").RequestHandler}
- */
-export function createRateLimiter({ windowMs, maxRequests }) {
-  /** @type {Map<string, { count: number; resetAt: number }>} */
-  const buckets = new Map();
+interface RateBucket {
+  count: number;
+  resetAt: number;
+}
+
+export function createRateLimiter({
+  windowMs,
+  maxRequests,
+}: {
+  windowMs: number;
+  maxRequests: number;
+}): RequestHandler {
+  const buckets = new Map<string, RateBucket>();
 
   return (req, res, next) => {
     const now = Date.now();
@@ -17,13 +22,19 @@ export function createRateLimiter({ windowMs, maxRequests }) {
     if (!existing || now >= existing.resetAt) {
       buckets.set(key, { count: 1, resetAt: now + windowMs });
       res.setHeader("X-RateLimit-Limit", String(maxRequests));
-      res.setHeader("X-RateLimit-Remaining", String(Math.max(0, maxRequests - 1)));
+      res.setHeader(
+        "X-RateLimit-Remaining",
+        String(Math.max(0, maxRequests - 1))
+      );
       next();
       return;
     }
 
     if (existing.count >= maxRequests) {
-      const retryAfterSec = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
+      const retryAfterSec = Math.max(
+        1,
+        Math.ceil((existing.resetAt - now) / 1000)
+      );
       res.setHeader("Retry-After", String(retryAfterSec));
       res.setHeader("X-RateLimit-Limit", String(maxRequests));
       res.setHeader("X-RateLimit-Remaining", "0");
@@ -36,7 +47,10 @@ export function createRateLimiter({ windowMs, maxRequests }) {
 
     existing.count += 1;
     res.setHeader("X-RateLimit-Limit", String(maxRequests));
-    res.setHeader("X-RateLimit-Remaining", String(Math.max(0, maxRequests - existing.count)));
+    res.setHeader(
+      "X-RateLimit-Remaining",
+      String(Math.max(0, maxRequests - existing.count))
+    );
     next();
   };
 }

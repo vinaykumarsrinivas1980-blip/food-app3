@@ -1,5 +1,5 @@
-// @ts-check
-import { upstreamMealOutputSchema } from "./schemas.js";
+import type { LogEventFn } from "./errors.js";
+import { type UpstreamMealOutput, upstreamMealOutputSchema } from "./schemas.js";
 
 const GEMINI_MEAL_PROMPT = `You are an expert Indian nutrition analyst and computer-vision food inspector trained on regional Indian cuisines including North Indian, South Indian, Bengali, Gujarati, Punjabi, Maharashtrian, street food, and common home-cooked meals.
 
@@ -49,25 +49,24 @@ Return exactly this JSON shape:
   "disclaimer": "Estimates derived from visual portion analysis and standard Indian food composition tables (IFCT/USDA)."
 }`;
 
-/**
- * Executes fetch with an AbortSignal timeout and bounded retry on network/5xx errors.
- * @param {string} url
- * @param {RequestInit} init
- * @param {{
- *   fetchImpl?: typeof fetch;
- *   timeoutMs?: number;
- *   maxRetries?: number;
- *   logEvent?: (level: string, message: string, meta?: Record<string, unknown>) => void;
- * }} [options]
- * @returns {Promise<Response>}
- */
+export interface UpstreamFetchOptions {
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  maxRetries?: number;
+  logEvent?: LogEventFn;
+}
+
 export async function fetchWithTimeoutAndRetry(
-  url,
-  init,
-  { fetchImpl = fetch, timeoutMs = 15_000, maxRetries = 1, logEvent } = {}
-) {
-  /** @type {unknown} */
-  let lastError;
+  url: string,
+  init: RequestInit,
+  {
+    fetchImpl = fetch,
+    timeoutMs = 15_000,
+    maxRetries = 1,
+    logEvent,
+  }: UpstreamFetchOptions = {}
+): Promise<Response> {
+  let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     try {
       const response = await fetchImpl(url, {
@@ -97,24 +96,29 @@ export async function fetchWithTimeoutAndRetry(
   throw lastError;
 }
 
-/**
- * Falls back to Gemini Vision API using x-goog-api-key header authentication.
- * @param {string} base64Image
- * @param {{
- *   apiKey?: string;
- *   fetchImpl?: typeof fetch;
- *   timeoutMs?: number;
- *   maxRetries?: number;
- *   logEvent?: (level: string, message: string, meta?: Record<string, unknown>) => void;
- * }} [options]
- */
+export interface GeminiVisionResult extends UpstreamMealOutput {
+  success: boolean;
+  is_food: boolean;
+  error?: string;
+}
+
 export async function runDirectGeminiVision(
-  base64Image,
-  { apiKey, fetchImpl = fetch, timeoutMs = 15_000, maxRetries = 0, logEvent } = {}
-) {
+  base64Image: string,
+  {
+    apiKey,
+    fetchImpl = fetch,
+    timeoutMs = 15_000,
+    maxRetries = 0,
+    logEvent,
+  }: UpstreamFetchOptions & { apiKey?: string } = {}
+): Promise<GeminiVisionResult | null> {
   if (!apiKey) return null;
 
-  const candidateModels = ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-2.0-flash"];
+  const candidateModels = [
+    "gemini-2.5-flash",
+    "gemini-1.5-flash",
+    "gemini-2.0-flash",
+  ];
   for (const model of candidateModels) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -144,45 +148,46 @@ export async function runDirectGeminiVision(
         { fetchImpl, timeoutMs, maxRetries, logEvent }
       );
 
-      if (response.ok) {
-        /** @type {any} */
-        const body = await response.json();
-        const rawText = body?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (typeof rawText === "string" && rawText.trim().length > 0) {
-          const parsedRaw = JSON.parse(rawText.trim());
-          const validated = upstreamMealOutputSchema.safeParse(parsedRaw);
-          if (!validated.success) {
-            continue;
-          }
-          const parsed = validated.data;
-          const items = Array.isArray(parsed.items) ? parsed.items : [];
-          const hasFood = parsed.is_food !== false && items.length > 0;
-          return {
-            success: hasFood,
-            is_food: hasFood,
-            ...(hasFood
-              ? {}
-              : {
-                  error:
-                    "No food detected in this image. Please upload a clear photo of your meal.",
-                }),
-            scale_reference: parsed.scale_reference || "assumed_plate",
-            reference_object: parsed.reference_object || null,
-            items,
-            meal_totals: parsed.meal_totals || {
-              total_weight_g: 0,
-              total_calories_kcal: 0,
-              total_protein_g: 0,
-              total_carbs_g: 0,
-              total_fat_g: 0,
-              total_fiber_g: 0,
-            },
-            disclaimer:
-              parsed.disclaimer ||
-              "Estimates derived from visual portion analysis.",
-          };
-        }
-      }
+      if (!response.ok) continue;
+      const body = (await response.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: unknown }> };
+        }>;
+      };
+      const rawText = body?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (typeof rawText !== "string" || rawText.trim().length === 0) continue;
+
+      const parsedRaw: unknown = JSON.parse(rawText.trim());
+      const validated = upstreamMealOutputSchema.safeParse(parsedRaw);
+      if (!validated.success) continue;
+
+      const parsed = validated.data;
+      const items = parsed.items ?? [];
+      const hasFood = parsed.is_food !== false && items.length > 0;
+      return {
+        success: hasFood,
+        is_food: hasFood,
+        ...(hasFood
+          ? {}
+          : {
+              error:
+                "No food detected in this image. Please upload a clear photo of your meal.",
+            }),
+        scale_reference: parsed.scale_reference || "assumed_plate",
+        reference_object: parsed.reference_object ?? null,
+        items,
+        meal_totals: parsed.meal_totals ?? {
+          total_weight_g: 0,
+          total_calories_kcal: 0,
+          total_protein_g: 0,
+          total_carbs_g: 0,
+          total_fat_g: 0,
+          total_fiber_g: 0,
+        },
+        disclaimer:
+          parsed.disclaimer ||
+          "Estimates derived from visual portion analysis.",
+      };
     } catch (err) {
       logEvent?.("warn", "Direct Gemini fallback model failed", {
         model,

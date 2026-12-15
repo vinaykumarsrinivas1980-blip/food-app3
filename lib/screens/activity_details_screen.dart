@@ -11,6 +11,7 @@ import 'home_screen.dart';
 
 part 'activity_details_cards.dart';
 part 'activity_details_charts.dart';
+part 'activity_details_hourly_chart.dart';
 
 class ActivityDetailsScreen extends StatelessWidget {
   const ActivityDetailsScreen({super.key, this.authService});

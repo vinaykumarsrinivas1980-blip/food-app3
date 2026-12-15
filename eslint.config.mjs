@@ -7,6 +7,7 @@ export default [
     ignores: [
       "node_modules/**",
       "backend_node/node_modules/**",
+      "backend_node/dist/**",
       "build/**",
       ".dart_tool/**",
       ".e2e/**",

@@ -174,4 +174,86 @@ extension _StepsServiceStorage on StepsService {
       );
     }
   }
+
+  void _updateHourly(StepCount event, {required int? previousSteps}) {
+    final time = event.timeStamp.toLocal();
+    final eventDate = _formatDate(time);
+    if (_hourlyDate != eventDate) {
+      _hourlySteps = List<int>.filled(24, 0);
+      _hourlyDate = eventDate;
+    }
+
+    final rawDelta = previousSteps != null && event.steps >= previousSteps
+        ? event.steps - previousSteps
+        : 0;
+    final calibratedDelta = _applyCalibration(rawDelta);
+    _hourlySteps[time.hour] = (_hourlySteps[time.hour] + calibratedDelta).clamp(
+      0,
+      999999,
+    );
+
+    final stepsToday = _baseline != null
+        ? _applyCalibration((event.steps - _baseline!).clamp(0, 999999))
+        : 0;
+    final currentSum = _hourlySteps.fold<int>(0, (s, v) => s + v);
+    if (stepsToday > currentSum) {
+      _hourlySteps[time.hour] =
+          (_hourlySteps[time.hour] + (stepsToday - currentSum)).clamp(
+            0,
+            999999,
+          );
+    }
+
+    _hourlyController.add(
+      HourlyActivitySnapshot(
+        stepsPerHour: List<int>.from(_hourlySteps),
+        lastUpdated: time,
+      ),
+    );
+
+    SharedPreferences.getInstance().then((prefs) {
+      final key = _hourlyDate ?? _formatDate(time);
+      prefs.setString(StepsService._hourlyDateKey, key);
+      prefs.setString(
+        StepsService._hourlyKey,
+        _serializeHourlySteps(_hourlySteps),
+      );
+      prefs.setString('steps_hourly_$key', _serializeHourlySteps(_hourlySteps));
+    });
+  }
+
+  void _updateDailyTotals(String dateKey, int stepsToday) {
+    _dailyTotals[dateKey] = stepsToday;
+    _pruneDailyTotals(dateKey);
+    SharedPreferences.getInstance().then((prefs) {
+      prefs.setString(StepsService._dailyTotalsKey, jsonEncode(_dailyTotals));
+    });
+    _emitWeeklySnapshot(DateTime.now());
+  }
+
+  void _emitWeeklySnapshot(DateTime now) {
+    final dailySteps = _computeLastSevenDays(now);
+    final currentWeekSteps = _computeWeekSteps(now);
+    final previousWeekSteps = _computeWeekSteps(now, weeksAgo: 1);
+    final monthlyHistory = _computeLastThirtyDaysHistory(now);
+    final sum = dailySteps.fold<int>(0, (total, value) => total + value);
+    final average = dailySteps.isEmpty ? 0.0 : sum / dailySteps.length;
+    _weeklyController.add(
+      WeeklyStepsSnapshot(
+        dailySteps: dailySteps,
+        currentWeekSteps: currentWeekSteps,
+        previousWeekSteps: previousWeekSteps,
+        monthlyHistory: monthlyHistory,
+        averageSteps: average,
+        lastUpdated: now,
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    final year = date.year.toString().padLeft(4, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '$year-$month-$day';
+  }
 }

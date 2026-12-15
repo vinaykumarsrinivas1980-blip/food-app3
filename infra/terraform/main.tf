@@ -148,7 +148,7 @@ resource "google_cloud_run_v2_service" "web" {
       image = var.web_image
 
       ports {
-        container_port = 80
+        container_port = 8080
       }
 
       resources {
@@ -162,7 +162,7 @@ resource "google_cloud_run_v2_service" "web" {
       liveness_probe {
         http_get {
           path = "/"
-          port = 80
+          port = 8080
         }
         period_seconds    = 30
         failure_threshold = 3

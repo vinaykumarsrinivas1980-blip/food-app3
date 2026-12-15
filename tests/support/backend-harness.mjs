@@ -1,10 +1,12 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const backendDir = path.resolve(__dirname, '../../backend_node');
+const serverEntry = path.join(backendDir, 'dist', 'server.js');
 
 async function getFreePort() {
   return new Promise((resolve, reject) => {
@@ -19,10 +21,20 @@ async function getFreePort() {
   });
 }
 
+function ensureBackendBuilt() {
+  if (fs.existsSync(serverEntry)) return;
+  const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  execFileSync(npmCmd, ['run', 'build'], {
+    cwd: backendDir,
+    stdio: 'inherit',
+  });
+}
+
 export async function startBackendServer() {
+  ensureBackendBuilt();
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
-  const proc = spawn(process.execPath, ['server.js'], {
+  const proc = spawn(process.execPath, [serverEntry], {
     cwd: backendDir,
     env: { ...process.env, PORT: String(port) },
     stdio: ['ignore', 'pipe', 'pipe'],

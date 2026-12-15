@@ -75,7 +75,8 @@ Secrets are never committed to source control. Copy the example files and inject
 | `ROBOFLOW_WORKSPACE` | Optional | Roboflow workspace slug (defaults to `vinays-workspace-qo2yi`). |
 | `ROBOFLOW_WORKFLOW_ID` | Optional | Roboflow workflow ID. |
 | `PORT` | Optional | Express server listening port (default `3000`). |
-| `CORS_ORIGINS` | Optional | Comma-separated CORS origin allowlist (default `*`). |
+| `CORS_ORIGINS` (or `ALLOWED_ORIGINS`) | Optional | Comma-separated CORS origin allowlist (default `*`). |
+| `MAX_FILE_SIZE_MB` | Optional | Maximum multipart meal image upload size in megabytes (default `10`). |
 | `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS` | Optional | Per-IP `/analyze-meal` request limit and window (default `60` req / `60000` ms). |
 | `UPSTREAM_TIMEOUT_MS`, `UPSTREAM_MAX_RETRIES` | Optional | Timeout and transient-5xx retry budget for Roboflow/Gemini calls (default `15000` ms, `1` retry). |
 
@@ -85,7 +86,7 @@ Secrets are never committed to source control. Copy the example files and inject
 
 ### Option 1: Docker Compose (Recommended)
 
-Bring up both the Node.js backend (`:3000`) and the Flutter Web frontend (`:8080`, proxying `/api/` to the backend) with one command:
+Bring up both the TypeScript/Node.js backend (`:3000`) and the unprivileged Nginx Flutter Web frontend (`:8080`, proxying `/api/` to the backend) with one command:
 
 ```bash
 cp backend_node/.env.example backend_node/.env
@@ -97,18 +98,27 @@ docker compose up --build
 - Backend Health & Metrics: `http://localhost:3000/health` and `http://localhost:3000/metrics`
 - Cloud / Kubernetes IaC: see [`infra/README.md`](infra/README.md) for Terraform (`infra/terraform`) and Helm (`infra/helm/arti-health`) deployments.
 
-### Option 2: Local Development
+### Option 2: VS Code Dev Container / GitHub Codespaces
+
+The repository ships a pre-configured [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) with Node.js 22, Flutter (`stable`), Dart/Flutter/ESLint extensions, and forwarded ports (`3000`, `4173`, `8080`).
+
+1. Open the repository in VS Code and run **Dev Containers: Reopen in Container** (or launch a GitHub Codespace).
+2. Wait for `postCreateCommand` (`flutter pub get && npm ci && cd backend_node && npm ci`) to finish.
+3. Build and start the TypeScript backend (`cd backend_node && npm run build && npm start`) and run `flutter run -d web-server --web-port 8080`.
+
+### Option 3: Local Development
 
 #### Prerequisites
 - [Flutter SDK](https://docs.flutter.dev/get-started/install) (`^3.11.3` Dart SDK)
-- [Node.js](https://nodejs.org/) (v20+ / v22+)
+- [Node.js](https://nodejs.org/) (v22+ / v24+)
 
-#### 1. Start the Node.js Backend
+#### 1. Build & Start the TypeScript Node.js Backend
 ```bash
 cd backend_node
 cp .env.example .env
 # Edit backend_node/.env with your ROBOFLOW_API_KEY (and optional GEMINI_API_KEY)
 npm ci
+npm run build
 npm start
 ```
 
@@ -148,14 +158,24 @@ flutter analyze
 flutter test --coverage
 npm run coverage:check
 
-# 3. Node.js backend unit & API tests
-cd backend_node && npm test
+# 3. Node.js backend lint, typecheck, build & API tests
+cd backend_node && npm run lint && npm run typecheck && npm test
 
 # 4. Full browser E2E & Playwright suite (requires built web bundle + Chromium)
 flutter build web
 npm ci
 npm run test:all
 ```
+
+---
+
+## Troubleshooting
+
+- **Firebase or Gemini keys omitted locally**: The app starts in Guest/Local mode automatically and falls back to the offline Indian food catalog + portion estimator when `FIREBASE_*` or `GEMINI_API_KEY` are not supplied.
+- **CORS blocked requests in browser**: Set `CORS_ORIGINS` (or `ALLOWED_ORIGINS`) in `backend_node/.env` to a comma-separated list including your web origin (e.g. `http://localhost:8080,http://127.0.0.1:4173`).
+- **`/analyze-meal` returns `413 Payload Too Large` or `400`**: Images must be under `MAX_FILE_SIZE_MB` (default `10` MB) and match supported image MIME types (`image/jpeg`, `image/png`, `image/webp`, `image/heic`, `image/heif`).
+- **Docker Compose web container healthcheck fails**: Confirm port `8080` (`WEB_PORT`) and `3000` (`PORT`) are free on the host and `backend_node/.env` exists (`cp backend_node/.env.example backend_node/.env`).
+- **Playwright / E2E tests cannot launch Chromium**: Run `npx playwright install chromium --with-deps` and `npx e2e-web install chromium --with-deps`, and ensure `flutter build web` was run first.
 
 ---
 

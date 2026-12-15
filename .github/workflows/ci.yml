@@ -26,9 +26,11 @@ jobs:
       - name: Install root tooling
         run: npm ci
 
-      - name: Install backend dependencies
+      - name: Install and build backend dependencies
         working-directory: backend_node
-        run: npm ci
+        run: |
+          npm ci
+          npm run build
 
       - name: Lint JavaScript & TypeScript
         run: |
@@ -56,9 +58,11 @@ jobs:
           cache: npm
           cache-dependency-path: backend_node/package-lock.json
 
-      - name: Install backend dependencies
+      - name: Install and build backend dependencies
         working-directory: backend_node
-        run: npm ci
+        run: |
+          npm ci
+          npm run build
 
       - name: Run backend unit and API tests
         working-directory: backend_node
@@ -134,9 +138,11 @@ jobs:
       - name: Install root test dependencies
         run: npm ci
 
-      - name: Install backend dependencies
+      - name: Install and build backend dependencies
         working-directory: backend_node
-        run: npm ci
+        run: |
+          npm ci
+          npm run build
 
       - name: Cache Playwright browsers
         uses: actions/cache@v4

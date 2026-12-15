@@ -14,10 +14,11 @@ image:
 
 service:
   backendPort: 3000
-  webPort: 80
+  webPort: 8080
 
 env:
   corsOrigins: "*"
+  maxFileSizeMb: "10"
   rateLimitMax: "60"
   rateLimitWindowMs: "60000"
   logLevel: "info"

@@ -20,6 +20,7 @@ export '../models/food_analysis_models.dart';
 
 part 'food_service_helpers.dart';
 part 'food_service_parsers.dart';
+part 'food_service_ranking.dart';
 
 class FoodService {
   FoodService({

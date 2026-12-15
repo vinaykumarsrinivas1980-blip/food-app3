@@ -1,12 +1,32 @@
-// @ts-check
+import type { ErrorRequestHandler, Request, Response } from "express";
 import multer from "multer";
 
+export type LogEventFn = (
+  level: string,
+  message: string,
+  meta?: Record<string, unknown>
+) => void;
+
+export interface BackendMetrics {
+  requestsTotal: number;
+  analyzeMealTotal: number;
+  analyzeMealSuccess: number;
+  analyzeMealFallback: number;
+  analyzeMealErrors: number;
+  unhandledErrors: number;
+}
+
 export class AppError extends Error {
-  /**
-   * @param {string} message
-   * @param {{ statusCode?: number; code?: string }} [options]
-   */
-  constructor(message, { statusCode = 500, code = "INTERNAL_ERROR" } = {}) {
+  readonly statusCode: number;
+  readonly code: string;
+
+  constructor(
+    message: string,
+    {
+      statusCode = 500,
+      code = "INTERNAL_ERROR",
+    }: { statusCode?: number; code?: string } = {}
+  ) {
     super(message);
     this.name = "AppError";
     this.statusCode = statusCode;
@@ -15,41 +35,33 @@ export class AppError extends Error {
 }
 
 export class ValidationError extends AppError {
-  /** @param {string} message */
-  constructor(message) {
+  constructor(message: string) {
     super(message, { statusCode: 400, code: "VALIDATION_ERROR" });
     this.name = "ValidationError";
   }
 }
 
 export class UpstreamTimeoutError extends AppError {
-  /** @param {string} message */
-  constructor(message) {
+  constructor(message: string) {
     super(message, { statusCode: 504, code: "UPSTREAM_TIMEOUT" });
     this.name = "UpstreamTimeoutError";
   }
 }
 
-/**
- * @param {import("express").Request} req
- * @param {import("express").Response} res
- */
-export function notFoundHandler(req, res) {
+export function notFoundHandler(req: Request, res: Response): void {
   res.status(404).json({
     success: false,
     error: `Route not found: ${req.method} ${req.path}`,
   });
 }
 
-/**
- * Builds centralized Express error middleware.
- * @param {{
- *   metrics: { analyzeMealErrors: number; unhandledErrors: number };
- *   logEvent: (level: string, message: string, meta?: Record<string, unknown>) => void;
- * }} deps
- * @returns {import("express").ErrorRequestHandler}
- */
-export function createErrorHandler({ metrics, logEvent }) {
+export function createErrorHandler({
+  metrics,
+  logEvent,
+}: {
+  metrics: Pick<BackendMetrics, "analyzeMealErrors" | "unhandledErrors">;
+  logEvent: LogEventFn;
+}): ErrorRequestHandler {
   return (err, req, res, _next) => {
     if (err instanceof multer.MulterError) {
       metrics.analyzeMealErrors += 1;
