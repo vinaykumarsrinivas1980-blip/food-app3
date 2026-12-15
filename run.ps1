@@ -2,7 +2,7 @@ Write-Host "====================================================" -ForegroundCol
 Write-Host "Starting Node.js Backend Server on Port 3000..." -ForegroundColor Green
 Write-Host "====================================================" -ForegroundColor Cyan
 
-Start-Process cmd -ArgumentList "/k cd /d `"$PSScriptRoot\backend_node`" && node server.js" -WindowStyle Normal
+Start-Process cmd -ArgumentList "/k cd /d `"$PSScriptRoot\backend_node`" && npm start" -WindowStyle Normal
 
 Start-Sleep -Seconds 3
 

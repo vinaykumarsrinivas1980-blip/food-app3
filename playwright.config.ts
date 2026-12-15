@@ -49,7 +49,7 @@ export default defineConfig({
       timeout: 30_000,
     },
     {
-      command: 'node server.js',
+      command: 'npm run build && node dist/server.js',
       cwd: './backend_node',
       url: backendUrl,
       reuseExistingServer: !process.env.CI,

@@ -3,7 +3,7 @@ title Launch Indian Meal Nutrition Health App
 echo ====================================================
 echo Starting Node.js Backend Server (Port 3000)...
 echo ====================================================
-start "Nutrition Backend Server" cmd /k "cd /d %~dp0backend_node && node server.js"
+start "Nutrition Backend Server" cmd /k "cd /d %~dp0backend_node && npm start"
 
 echo Waiting 3 seconds for backend server to start...
 timeout /t 3 /nobreak > nul
