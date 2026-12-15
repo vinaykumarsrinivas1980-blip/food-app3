@@ -22,7 +22,7 @@ function resolvePubCache() {
     return process.env.PUB_CACHE;
   }
   if (process.platform === 'win32') {
-    const base = process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local');
+    const base = process.env.LOCALAPPDATA?.trim() || path.join(os.homedir(), 'AppData', 'Local');
     return path.join(base, 'Pub', 'Cache');
   }
   return path.join(os.homedir(), '.pub-cache');

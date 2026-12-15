@@ -1,9 +1,0 @@
-project_id     = "your-gcp-project-id"
-region         = "asia-south1"
-environment    = "prod"
-backend_image  = "ghcr.io/vinaykumarsrinivas1980-blip/arti-health-backend:latest"
-web_image      = "ghcr.io/vinaykumarsrinivas1980-blip/arti-health-web:latest"
-cors_origins   = "https://arti-health.example.com"
-rate_limit_max = 60
-min_instances  = 0
-max_instances  = 5
