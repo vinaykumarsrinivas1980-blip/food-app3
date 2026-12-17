@@ -116,7 +116,7 @@ jobs:
         run: npm run sync:web-fonts
 
       - name: Upload web build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-web-build
           path: build/web
@@ -179,7 +179,7 @@ jobs:
 
       - name: Upload test reports and artifacts
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: web-test-reports
           path: |
@@ -245,7 +245,7 @@ jobs:
           sha256sum "dist/arti-health-web-${GITHUB_SHA}.tar.gz" > "dist/arti-health-web-${GITHUB_SHA}.tar.gz.sha256"
 
       - name: Upload production web release bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: production-web-release
           path: dist/
