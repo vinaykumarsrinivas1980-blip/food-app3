@@ -1,4 +1,5 @@
 import cors from "cors";
+import crypto from "crypto";
 import dotenv from "dotenv";
 import express, { type Express } from "express";
 import fs from "fs";
@@ -47,6 +48,8 @@ export interface CreateAppOptions {
   maxUploadBytes?: number;
 }
 
+const REQUEST_ID_HEADER_REGEX = /^[a-zA-Z0-9._-]{1,128}$/;
+
 export function createApp({
   fetchImpl = fetch,
   uploadDir = "uploads/",
@@ -54,6 +57,14 @@ export function createApp({
   maxUploadBytes,
 }: CreateAppOptions = {}): Express {
   const parsedEnv = envSchema.parse(env);
+  if (
+    parsedEnv.NODE_ENV === "production" &&
+    (parsedEnv.CORS_ORIGINS ?? parsedEnv.ALLOWED_ORIGINS ?? "*").trim() === "*"
+  ) {
+    logEvent("warn", "cors_wildcard_in_production", {
+      message: "CORS_ORIGINS is wildcard '*' in production",
+    });
+  }
   const effectiveMaxUploadBytes =
     maxUploadBytes ?? resolveMaxUploadBytes(parsedEnv);
   const app = express();
@@ -72,6 +83,32 @@ export function createApp({
     fs.mkdirSync(uploadDir, { recursive: true });
   }
 
+  app.use((req, res, next) => {
+    const rawHeader = req.headers["x-request-id"];
+    const requestId =
+      typeof rawHeader === "string" && REQUEST_ID_HEADER_REGEX.test(rawHeader)
+        ? rawHeader
+        : crypto.randomUUID();
+    res.setHeader("X-Request-Id", requestId);
+    res.locals.requestId = requestId;
+    next();
+  });
+
+  app.use((req, res, next) => {
+    const start = Date.now();
+    metrics.requestsTotal += 1;
+    res.on("finish", () => {
+      logEvent("info", "http_request", {
+        requestId: res.locals.requestId,
+        method: req.method,
+        path: req.path,
+        status: res.statusCode,
+        durationMs: Date.now() - start,
+      });
+    });
+    next();
+  });
+
   app.use(helmet({ crossOriginResourcePolicy: false }));
   app.use(
     cors({
@@ -82,19 +119,6 @@ export function createApp({
     })
   );
   app.use(express.json({ limit: "2mb" }));
-  app.use((req, res, next) => {
-    const start = Date.now();
-    metrics.requestsTotal += 1;
-    res.on("finish", () => {
-      logEvent("info", "http_request", {
-        method: req.method,
-        path: req.path,
-        status: res.statusCode,
-        durationMs: Date.now() - start,
-      });
-    });
-    next();
-  });
 
   const upload = multer({
     dest: uploadDir,

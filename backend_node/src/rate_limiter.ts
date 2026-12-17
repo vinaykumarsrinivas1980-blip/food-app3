@@ -41,6 +41,9 @@ export function createRateLimiter({
       res.status(429).json({
         success: false,
         error: "Too many meal analysis requests. Please try again shortly.",
+        ...(typeof res.locals?.requestId === "string"
+          ? { requestId: res.locals.requestId }
+          : {}),
       });
       return;
     }

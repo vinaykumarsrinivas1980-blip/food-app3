@@ -11,6 +11,7 @@
     "dev": "node --watch server.ts",
     "pretest": "npm run build",
     "test": "node --test dist/test/*.test.js",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-exclude=\"dist/test/**\" dist/test/*.test.js",
     "lint": "npx --no-install eslint server.ts src test",
     "typecheck": "npx --no-install tsc --noEmit -p tsconfig.json",
     "audit:deps": "npm audit --omit=dev --audit-level=moderate"
