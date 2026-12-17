@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 
 import '../data/scan_food_focus_bank.dart';
 import '../data/scan_food_item_seed.dart';
-import '../data/theseus_food_seed.dart';
 import '../models/food_detection_result.dart';
 import '../models/food_item.dart';
 import '../utils/app_logger.dart';
@@ -36,8 +35,7 @@ class FoodService {
        _foodItemCatalogService =
            foodItemCatalogService ??
            FoodCatalogService(catalog: scanFoodItemSeed),
-       _broadCatalogService =
-           broadCatalogService ?? FoodCatalogService(catalog: theseusFoodSeed),
+       _broadCatalogService = broadCatalogService ?? FoodCatalogService.broad(),
        _client = client ?? http.Client(),
        _foodVisionApiBaseUrl =
            foodVisionApiBaseUrl ?? _defaultFoodVisionApiBaseUrl,
@@ -78,6 +76,11 @@ class FoodService {
   final String _geminiApiKey;
   final String _geminiModel;
   final FoodDetector _cloudDetector;
+
+  /// Ensures async JSON food catalogs are loaded into memory.
+  Future<void> ensureCatalogsLoaded() async {
+    await _broadCatalogService.loadBroadCatalog();
+  }
 
   List<FoodItem> searchCatalog(String query) {
     final expandedQueries = expandScanFoodQueries(query);

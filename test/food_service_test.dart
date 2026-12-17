@@ -1,10 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:health/services/food_catalog_service.dart';
 import 'package:health/services/food_service.dart';
 
 void main() {
-  group('FoodService.searchCatalog', () {
-    final service = FoodService();
+  late final FoodService service;
 
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await FoodCatalogService.preloadBroadCatalog();
+    service = FoodService();
+  });
+
+  group('FoodService.searchCatalog', () {
     test('maps chicken biryani queries back to the supported biryani item', () {
       final results = service.searchCatalog('Chicken Biryani');
 
@@ -43,8 +50,6 @@ void main() {
   });
 
   group('FoodService.buildGeminiResultFromPayload', () {
-    final service = FoodService();
-
     test('maps Gemini dish names into the trusted food catalog', () {
       final result = service.buildGeminiResultFromPayload({
         'foodName': 'Chicken Biryani',
@@ -125,8 +130,6 @@ void main() {
   });
 
   group('FoodService.buildFoodVisionResultFromPayload', () {
-    final service = FoodService();
-
     test('maps backend labels into trusted app foods when possible', () {
       final result = service.buildFoodVisionResultFromPayload({
         'predictions': [

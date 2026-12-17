@@ -7,15 +7,54 @@ import '../models/food_item.dart';
 import '../utils/app_logger.dart';
 
 class FoodCatalogService {
-  FoodCatalogService({List<FoodItem>? catalog})
-    : _catalog = List<FoodItem>.from(catalog ?? foodCatalogSeed),
-      _usesDefaultSeed = catalog == null;
+  FoodCatalogService({List<FoodItem>? catalog, bool isBroadCatalog = false})
+    : _catalog = List<FoodItem>.from(
+        catalog ?? (isBroadCatalog ? broadSeed : foodCatalogSeed),
+      ),
+      _usesDefaultSeed = catalog == null && !isBroadCatalog,
+      _isBroadCatalog = isBroadCatalog;
+
+  factory FoodCatalogService.broad() =>
+      FoodCatalogService(isBroadCatalog: true);
 
   final List<FoodItem> _catalog;
   final bool _usesDefaultSeed;
+  final bool _isBroadCatalog;
   static List<FoodItem>? _extendedCache;
   static Future<void>? _extendedLoadFuture;
+  static List<FoodItem>? _broadCache;
+  static Future<void>? _broadLoadFuture;
   bool _extendedMerged = false;
+  bool _broadMerged = false;
+
+  /// Synchronous snapshot of preloaded Theseus fallback items, if loaded.
+  static List<FoodItem> get broadSeed =>
+      List<FoodItem>.unmodifiable(_broadCache ?? const []);
+
+  /// Overrides the cached broad catalog in unit tests.
+  static void setBroadCacheForTesting(List<FoodItem>? items) {
+    _broadCache = items == null ? null : List<FoodItem>.unmodifiable(items);
+    _broadLoadFuture = null;
+  }
+
+  /// Preloads the Theseus fallback JSON catalog into memory for synchronous access.
+  static Future<void> preloadBroadCatalog() async {
+    if (_broadCache == null) {
+      _broadLoadFuture ??= _readBroadAsset();
+      await _broadLoadFuture;
+    }
+  }
+
+  /// Loads the Theseus fallback JSON catalog asset once and merges it into this service.
+  Future<void> loadBroadCatalog() async {
+    if (!_isBroadCatalog || _broadMerged) {
+      return;
+    }
+
+    await preloadBroadCatalog();
+    _mergeItems(_broadCache);
+    _broadMerged = true;
+  }
 
   /// Loads the extended CSV-derived JSON catalog asset once and merges it into this service.
   Future<void> loadExtendedCatalog() async {
@@ -28,15 +67,35 @@ class FoodCatalogService {
       await _extendedLoadFuture;
     }
 
-    final extended = _extendedCache;
-    if (extended != null && extended.isNotEmpty) {
-      final existingIds = _catalog.map((item) => item.id).toSet();
-      for (final item in extended) {
-        if (existingIds.add(item.id)) {
-          _catalog.add(item);
-        }
+    _mergeItems(_extendedCache);
+    _extendedMerged = true;
+  }
+
+  void _mergeItems(List<FoodItem>? items) {
+    if (items == null || items.isEmpty) {
+      return;
+    }
+    final existingIds = _catalog.map((item) => item.id).toSet();
+    for (final item in items) {
+      if (existingIds.add(item.id)) {
+        _catalog.add(item);
       }
-      _extendedMerged = true;
+    }
+  }
+
+  static Future<void> _readBroadAsset() async {
+    try {
+      final raw = await rootBundle.loadString(
+        'assets/data/theseus_food_catalog.json',
+      );
+      _broadCache = parseFoodJsonList(raw, sourceName: 'Theseus food catalog');
+    } catch (error) {
+      AppLogger.warn(
+        'FoodCatalogService',
+        'Theseus food catalog asset unavailable; continuing without broad fallback',
+        error: error,
+      );
+      _broadCache = const [];
     }
   }
 
@@ -45,18 +104,10 @@ class FoodCatalogService {
       final raw = await rootBundle.loadString(
         'assets/data/food_catalog_extended.json',
       );
-      final decoded = jsonDecode(raw);
-      if (decoded is List) {
-        _extendedCache = decoded
-            .whereType<Map>()
-            .map((entry) => FoodItem.fromMap(Map<String, dynamic>.from(entry)))
-            .toList(growable: false);
-        AppLogger.info(
-          'FoodCatalogService',
-          'Loaded extended JSON food catalog',
-          context: {'count': _extendedCache!.length},
-        );
-      }
+      _extendedCache = parseFoodJsonList(
+        raw,
+        sourceName: 'extended JSON food catalog',
+      );
     } catch (error) {
       AppLogger.warn(
         'FoodCatalogService',
@@ -65,6 +116,47 @@ class FoodCatalogService {
       );
       _extendedCache = const [];
     }
+  }
+
+  /// Parses a JSON array string of [FoodItem] maps, skipping malformed entries defensively.
+  static List<FoodItem> parseFoodJsonList(
+    String rawJson, {
+    required String sourceName,
+  }) {
+    final decoded = jsonDecode(rawJson);
+    if (decoded is! List) {
+      AppLogger.warn(
+        'FoodCatalogService',
+        'Expected JSON array for $sourceName',
+      );
+      return const [];
+    }
+
+    final parsed = <FoodItem>[];
+    var skipped = 0;
+    for (final entry in decoded) {
+      if (entry is! Map) {
+        skipped += 1;
+        continue;
+      }
+      try {
+        parsed.add(FoodItem.fromMap(Map<String, dynamic>.from(entry)));
+      } catch (error) {
+        skipped += 1;
+        AppLogger.warn(
+          'FoodCatalogService',
+          'Skipped malformed entry in $sourceName',
+          error: error,
+        );
+      }
+    }
+
+    AppLogger.info(
+      'FoodCatalogService',
+      'Loaded $sourceName',
+      context: {'count': parsed.length, if (skipped > 0) 'skipped': skipped},
+    );
+    return List<FoodItem>.unmodifiable(parsed);
   }
 
   List<FoodItem> get foods => List<FoodItem>.unmodifiable(_catalog);
