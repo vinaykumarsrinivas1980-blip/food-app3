@@ -64,9 +64,9 @@ jobs:
           npm ci
           npm run build
 
-      - name: Run backend unit and API tests
+      - name: Run backend unit, API, and coverage threshold tests
         working-directory: backend_node
-        run: npm test
+        run: npm run test:coverage
 
   flutter:
     runs-on: ubuntu-latest
@@ -91,7 +91,7 @@ jobs:
         run: flutter test --coverage
 
       - name: Enforce Dart line coverage threshold
-        run: node tests/support/check-coverage.mjs --min 60
+        run: node tests/support/check-coverage.mjs --min 80
 
       - name: Build Flutter Web bundle
         run: |
@@ -111,6 +111,9 @@ jobs:
           FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
           FIREBASE_WEB_APP_ID: ${{ secrets.FIREBASE_WEB_APP_ID }}
           FIREBASE_WEB_MEASUREMENT_ID: ${{ secrets.FIREBASE_WEB_MEASUREMENT_ID }}
+
+      - name: Sync bundled Flutter Web fonts for offline parity
+        run: npm run sync:web-fonts
 
       - name: Upload web build
         uses: actions/upload-artifact@v4
@@ -192,8 +195,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate Docker Compose configuration
-        run: docker compose config -q
+      - name: Validate Docker Compose & Dockerfile hardening
+        run: |
+          docker compose config -q
+          grep -q "nginx-unprivileged" Dockerfile
+          grep -q "HEALTHCHECK" Dockerfile
+          grep -q "USER node" backend_node/Dockerfile
+          grep -q "HEALTHCHECK" backend_node/Dockerfile
 
       - name: Build and smoke-test Docker Compose stack
         run: |

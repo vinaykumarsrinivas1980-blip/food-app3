@@ -36,7 +36,7 @@ if (isMain) {
     projectRoot,
     readCliArg('--lcov') ?? 'coverage/lcov.info',
   );
-  const minRaw = readCliArg('--min') ?? process.env.MIN_DART_COVERAGE ?? '55';
+  const minRaw = readCliArg('--min') ?? process.env.MIN_DART_COVERAGE ?? '80';
   const minCoverage = Number.parseFloat(minRaw);
 
   if (!Number.isFinite(minCoverage) || minCoverage < 0 || minCoverage > 100) {

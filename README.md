@@ -64,7 +64,8 @@ Secrets are never committed to source control. Copy the example files and inject
 | `FOOD_VISION_API_BASE_URL` | Optional | Base URL for food vision backend (default `""`; Docker web uses `/api`). |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_*_API_KEY`, `FIREBASE_*_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID` | Optional | Enables Firebase Auth & Firestore profile sync via `--dart-define`. When omitted, the app runs in Guest/Local mode. |
 | `FLUTTER_ROOT`, `PUB_CACHE`, `LOCALAPPDATA` | Optional | Host SDK/cache path overrides for `tests/support/sync-web-fonts.mjs` (auto-detected when omitted). |
-| `MIN_DART_COVERAGE` | Optional | Minimum Dart line coverage percentage enforced by `npm run coverage:check` (default `60`). |
+| `MIN_DART_COVERAGE` | Optional | Minimum Dart line coverage percentage enforced by `npm run coverage:check` (default `80`). |
+| `ENABLE_LOCAL_AUTH_DEMO` | Optional | Set `true` via `--dart-define` only for local QA demo sign-in testing without Firebase. |
 
 ### Node.js Backend (`backend_node/.env.example`)
 
@@ -153,18 +154,23 @@ Run all automated checks locally before opening a pull request:
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze
 
-# 2. Flutter unit & widget tests with coverage gate
+# 2. Flutter unit & widget tests with coverage gate (80% min)
 flutter test --coverage
 npm run coverage:check
 
-# 3. Node.js backend lint, typecheck, build & API tests
-cd backend_node && npm run lint && npm run typecheck && npm test
+# 3. Node.js backend lint, typecheck, build & coverage tests (80% min)
+cd backend_node && npm run lint && npm run typecheck && npm run test:coverage
 
 # 4. Full browser E2E & Playwright suite (requires built web bundle + Chromium)
-flutter build web
+flutter build web --no-web-resources-cdn
+npm run sync:web-fonts
 npm ci
 npm run test:all
 ```
+
+### Dependency & Security Maintenance Cadence
+- Automated dependency updates run weekly via `.github/dependabot.yml` (npm root, `backend_node`, GitHub Actions, Docker).
+- Run `npm run audit:deps`, `npm --prefix backend_node run audit:deps`, and `flutter pub outdated` monthly or before every release tag.
 
 ---
 

@@ -11,12 +11,10 @@ All notable changes to this project are documented in this file.
 
 ### Architecture & Code Quality
 - Extracted 12,631 CSV-imported food catalog entries out of `lib/data/food_catalog_seed.dart` (213k+ LOC) into `assets/data/food_catalog_extended.json` with lazy asset loading in `FoodCatalogService.loadExtendedCatalog()`.
-- Partitioned curated food catalogs and `theseus_food_seed.dart` into modular <410-line files under `lib/data/catalog/` and `lib/data/theseus/`.
-- Added structured JSON logging (`lib/utils/app_logger.dart`) with secret redaction and user-friendly error mapping (`lib/utils/error_formatter.dart`) across services and auth/profile screens.
-- Fixed an async initialization race condition in `WorkoutService._ensureStarted()`.
-- Added structured JSON logging, `/health`, and `/metrics` endpoints to `backend_node/server.js`.
+- Consolidated `lib/data/theseus/theseus_seed_01.dart`–`19.dart` into a single JSON asset (`assets/data/theseus_food_catalog.json`) loaded lazily via `FoodCatalogService.preloadBroadCatalog()`.
+- Replaced console logging with Pino + `AsyncLocalStorage` request correlation (`X-Request-Id`), added Zod `NODE_ENV` validation, 10s graceful shutdown timers, and strict CORS/request-ID propagation in `backend_node/server.ts` and `backend_node/src/`.
 
 ### Testing, CI & Infrastructure
-- Added `Dockerfile.web`, `backend_node/Dockerfile`, `docker/nginx.conf`, and `docker-compose.yml` for one-command containerized startup.
-- Added Dart unit tests for `SecurityUtils`, `AppLogger`, `ErrorFormatter`, `IndianMealResult`, `FoodDetectionResult`, `HydrationService`, `WeightService`, `WorkoutService`, `FoodLogService`, `GamificationService`, `GeminiFoodDetector`, `RoboflowNutritionService`, and `CalzAICoachService`.
-- Added Node.js backend tests (`backend_node/test/server.test.js`) and wired the backend test job into `.github/workflows/ci.yml`.
+- Added `Dockerfile` (`nginxinc/nginx-unprivileged` web image), `backend_node/Dockerfile`, `docker/nginx.conf`, and `docker-compose.yml` for one-command containerized startup.
+- Added Dart unit and widget tests (`test/theseus_catalog_asset_test.dart`, `test/auth_flow_positive_test.dart`, `test/home_and_activity_details_test.dart`, `test/services_coverage_boost_test.dart`) raising Dart line coverage above 80% (`MIN_DART_COVERAGE=80`).
+- Added TypeScript Node.js backend tests (`backend_node/test/*.test.ts`) with `npm run test:coverage` (80% line gate) wired into `.github/workflows/ci.yml`.

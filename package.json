@@ -19,7 +19,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p backend_node/tsconfig.json",
     "audit:deps": "npm audit --omit=dev --audit-level=moderate",
-    "coverage:check": "node tests/support/check-coverage.mjs --min 60",
+    "coverage:check": "node tests/support/check-coverage.mjs --min 80",
     "test:e2e": "e2e run",
     "test:e2e:headed": "e2e run --headed",
     "test:pw": "playwright test",

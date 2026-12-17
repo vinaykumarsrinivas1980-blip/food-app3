@@ -10,15 +10,19 @@ Thank you for contributing! Follow these guidelines to keep the codebase clean, 
    - Do not commit `.env`, `backend_node/.env`, API keys, or Firebase credentials.
    - Use `.env.example` / `backend_node/.env.example` and `--dart-define` for configuration.
 4. **Follow code modularity & error-handling conventions**:
-   - Keep seed/catalog partitions modular (`lib/data/catalog/`, `lib/data/theseus/`, `assets/data/`).
-   - Log errors with `AppLogger` (Dart) or `logEvent` (Node) and surface friendly messages via `ErrorFormatter`.
+   - Keep seed/catalog partitions modular (`lib/data/catalog/`, `assets/data/theseus_food_catalog.json`, `assets/data/food_catalog_extended.json`).
+   - Log errors with `AppLogger` (Dart) or Pino (`backend_node/src/logger.ts`) and surface friendly messages via `ErrorFormatter`.
+5. **Dependency maintenance cadence**:
+   - Run `npm run audit:deps` and `npm --prefix backend_node run audit:deps` monthly and inspect `flutter pub outdated` before release tags.
 
 ## Required Pre-PR Checks
 
 ```bash
-flutter analyze --no-fatal-infos
-flutter test
-cd backend_node && npm test
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test --coverage
+npm run coverage:check
+npm --prefix backend_node run lint && npm --prefix backend_node run typecheck && npm --prefix backend_node run test:coverage
 ```
 
 For UI or API changes, also run the Playwright & E2E suites:
