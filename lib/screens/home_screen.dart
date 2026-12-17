@@ -123,17 +123,17 @@ Future<void> showUserProfileSheet(
   BuildContext context, {
   UserProfile? profile,
 }) async {
-  final user = AuthService.currentUserOrNull;
+  final user = AuthService.currentSessionOrNull;
   final effectiveProfile =
       profile ??
       (user != null ? await AuthService().getUserProfile(user.uid) : null);
 
   final name = (effectiveProfile?.name?.trim().isNotEmpty ?? false)
       ? effectiveProfile!.name!
-      : (user?.displayName?.trim().isNotEmpty ?? false)
-      ? user!.displayName!
-      : (user?.email != null && user!.email!.contains('@'))
-      ? user.email!.split('@').first
+      : (user?.displayName.trim().isNotEmpty ?? false)
+      ? user!.displayName
+      : (user != null && user.email.contains('@'))
+      ? user.email.split('@').first
       : 'User';
 
   final email = (effectiveProfile?.email.trim().isNotEmpty ?? false)
@@ -168,7 +168,7 @@ class _HomeProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = AuthService.currentUserOrNull;
+    final user = AuthService.currentSessionOrNull;
     if (user == null) {
       return GestureDetector(
         onTap: () => showUserProfileSheet(context),
@@ -195,10 +195,10 @@ class _HomeProfileAvatar extends StatelessWidget {
         final profile = snapshot.data;
         final name = (profile?.name?.trim().isNotEmpty ?? false)
             ? profile!.name!
-            : (user.displayName?.trim().isNotEmpty ?? false)
-            ? user.displayName!
-            : (user.email != null && user.email!.contains('@'))
-            ? user.email!.split('@').first
+            : (user.displayName.trim().isNotEmpty)
+            ? user.displayName
+            : (user.email.contains('@'))
+            ? user.email.split('@').first
             : 'User';
         final initials = _getInitials(name);
 

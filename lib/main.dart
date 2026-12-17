@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'app_routes.dart';
 import 'firebase_options.dart';
 import 'services/auth_service.dart';
+import 'services/food_catalog_service.dart';
 import 'utils/app_logger.dart';
 import 'utils/error_reporter.dart';
 import 'screens/forgot_password_screen.dart';
@@ -19,6 +20,7 @@ import 'screens/health_band_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   ErrorReporter.install();
+  await FoodCatalogService.preloadBroadCatalog();
   if (DefaultFirebaseOptions.isConfigured) {
     try {
       await Firebase.initializeApp(
@@ -75,7 +77,7 @@ class MyApp extends StatelessWidget {
         AppRoutes.welcome: (context) => const WelcomeScreen(),
         AppRoutes.login: (context) => const LoginScreen(),
         AppRoutes.signUp: (context) => const SignUpScreen(),
-        AppRoutes.forgotPassword: (context) => const ForgotPasswordScreen(),
+        AppRoutes.accountRecovery: (context) => const ForgotPasswordScreen(),
         AppRoutes.activity: (context) => const DashboardShell(initialIndex: 1),
         AppRoutes.activityDetails: (context) => const ActivityDetailsScreen(),
         AppRoutes.foodLog: (context) => const DashboardShell(initialIndex: 2),

@@ -2,34 +2,16 @@ part of '../home_screen.dart';
 
 extension _DashboardHeaderPhotoDialogs on _DashboardHeader {
   Future<void> _promptBio(BuildContext context) async {
-    final controller = TextEditingController(text: profile?.bio ?? '');
-
     final result = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Edit bio'),
-        content: TextField(
-          controller: controller,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            labelText: 'Bio',
-            hintText: 'Tell us about you',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (_) => _TextPromptDialog(
+        title: 'Edit bio',
+        initialValue: profile?.bio ?? '',
+        labelText: 'Bio',
+        hintText: 'Tell us about you',
+        maxLines: 4,
       ),
     );
-
-    controller.dispose();
 
     if (result == null || !context.mounted) {
       return;
@@ -39,49 +21,17 @@ extension _DashboardHeaderPhotoDialogs on _DashboardHeader {
   }
 
   Future<void> _promptPhotoUrl(BuildContext context) async {
-    final controller = TextEditingController(
-      text: profile?.photoUrl?.trim() ?? '',
-    );
-
     final result = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Profile photo'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Paste an image URL to use as your profile photo.'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              decoration: const InputDecoration(
-                labelText: 'Image URL',
-                hintText: 'https://example.com/photo.jpg',
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Leave empty to remove the photo.',
-              style: TextStyle(color: Color(0xFF6F6A64), fontSize: 12),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop(controller.text);
-            },
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (_) => _TextPromptDialog(
+        title: 'Profile photo',
+        initialValue: profile?.photoUrl?.trim() ?? '',
+        labelText: 'Image URL',
+        hintText: 'https://example.com/photo.jpg',
+        headerText: 'Paste an image URL to use as your profile photo.',
+        helperText: 'Leave empty to remove the photo.',
       ),
     );
-
-    controller.dispose();
 
     if (result == null || !context.mounted) {
       return;
@@ -141,6 +91,82 @@ extension _DashboardHeaderPhotoDialogs on _DashboardHeader {
           ),
         );
       },
+    );
+  }
+}
+
+class _TextPromptDialog extends StatefulWidget {
+  const _TextPromptDialog({
+    required this.title,
+    required this.initialValue,
+    required this.labelText,
+    required this.hintText,
+    this.maxLines = 1,
+    this.headerText,
+    this.helperText,
+  });
+
+  final String title;
+  final String initialValue;
+  final String labelText;
+  final String hintText;
+  final int maxLines;
+  final String? headerText;
+  final String? helperText;
+
+  @override
+  State<_TextPromptDialog> createState() => _TextPromptDialogState();
+}
+
+class _TextPromptDialogState extends State<_TextPromptDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialValue,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.headerText != null) ...[
+            Text(widget.headerText!),
+            const SizedBox(height: 12),
+          ],
+          TextField(
+            controller: _controller,
+            maxLines: widget.maxLines,
+            decoration: InputDecoration(
+              labelText: widget.labelText,
+              hintText: widget.hintText,
+            ),
+          ),
+          if (widget.helperText != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              widget.helperText!,
+              style: const TextStyle(color: Color(0xFF6F6A64), fontSize: 12),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

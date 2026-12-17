@@ -91,7 +91,7 @@ void main() {
         AppRoutes.welcome,
         AppRoutes.login,
         AppRoutes.signUp,
-        AppRoutes.forgotPassword,
+        AppRoutes.accountRecovery,
         AppRoutes.home,
         AppRoutes.activity,
         AppRoutes.activityDetails,

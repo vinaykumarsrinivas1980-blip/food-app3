@@ -51,9 +51,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     setState(() => _isLoading = true);
     try {
-      final user = await _authService.signUp(
+      final user = await _authService.signUpSession(
         _emailController.text.trim(),
         _passwordController.text,
+        displayName: _fullNameController.text.trim(),
       );
       if (!mounted) return;
       if (user == null) {
@@ -76,7 +77,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Future<void> _signInWithGoogle() async {
     setState(() => _isLoading = true);
     try {
-      final user = await _authService.signInWithGoogle();
+      final user = await _authService.signInWithGoogleSession();
       if (!mounted) return;
       if (user == null) {
         _showSnackBar('Unable to sign in with Google right now.');

@@ -1,5 +1,5 @@
 name: health
-description: "A new Flutter project."
+description: "ARTI Health: AI-powered nutrition, hydration, activity tracking, and ESP32 BLE wellness platform."
 publish_to: 'none'
 
 version: 1.0.0+1

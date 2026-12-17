@@ -6,35 +6,10 @@ class ProgressTrackingCard extends StatelessWidget {
   final ProgressSnapshot progress;
 
   Future<void> _promptAddWeight(BuildContext context) async {
-    final controller = TextEditingController();
     final result = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Add weight'),
-        content: TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Weight (kg)',
-            hintText: 'Enter today’s weight',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop(controller.text.trim());
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      builder: (_) => const _AddWeightDialog(),
     );
-
-    controller.dispose();
 
     if (result == null || result.isEmpty) {
       return;
@@ -53,7 +28,7 @@ class ProgressTrackingCard extends StatelessWidget {
 
     await WeightService.instance.addWeight(parsed);
 
-    final uid = AuthService.currentUserOrNull?.uid;
+    final uid = AuthService.currentSessionOrNull?.uid;
     if (uid != null) {
       try {
         await AuthService().updateProfileDetails(
@@ -224,6 +199,48 @@ class ProgressTrackingCard extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+class _AddWeightDialog extends StatefulWidget {
+  const _AddWeightDialog();
+
+  @override
+  State<_AddWeightDialog> createState() => _AddWeightDialogState();
+}
+
+class _AddWeightDialogState extends State<_AddWeightDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add weight'),
+      content: TextField(
+        controller: _controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: const InputDecoration(
+          labelText: 'Weight (kg)',
+          hintText: 'Enter today’s weight',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

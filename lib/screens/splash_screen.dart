@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -9,15 +8,19 @@ import 'profile_setup_screen.dart';
 import 'welcome_screen.dart';
 
 class SplashScreen extends StatelessWidget {
-  const SplashScreen({super.key});
+  const SplashScreen({super.key, this.authService});
+
+  final AuthService? authService;
+
+  AuthService get _authService => authService ?? AuthService();
 
   @override
   Widget build(BuildContext context) {
-    if (!AuthService.isFirebaseAvailable) {
+    if (!AuthService.isFirebaseAvailable && !AuthService.isLocalDemoActive) {
       return const WelcomeScreen();
     }
-    return StreamBuilder<User?>(
-      stream: AuthService().authStateChanges(),
+    return StreamBuilder<AuthSession?>(
+      stream: _authService.authSessionChanges(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
@@ -31,9 +34,9 @@ class SplashScreen extends StatelessWidget {
 
         final user = snapshot.data!;
         return FutureBuilder<UserProfile>(
-          future: AuthService().ensureUserProfile(
+          future: _authService.ensureUserProfile(
             uid: user.uid,
-            email: user.email ?? '',
+            email: user.email,
           ),
           builder: (context, profileSnapshot) {
             if (profileSnapshot.connectionState == ConnectionState.waiting) {
@@ -50,7 +53,7 @@ class SplashScreen extends StatelessWidget {
               return const DashboardShell();
             }
 
-            return ProfileSetupScreen(uid: user.uid);
+            return ProfileSetupScreen(uid: user.uid, authService: authService);
           },
         );
       },

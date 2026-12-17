@@ -8,7 +8,7 @@ InputDecoration authFieldDecoration(String label) {
   return InputDecoration(
     labelText: label,
     filled: true,
-    fillColor: const Color(0xFFF4F6FF),
+    fillColor: const Color(0xFFF1F5F9),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide.none,
@@ -19,7 +19,7 @@ InputDecoration authFieldDecoration(String label) {
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFF3D5BDB)),
+      borderSide: const BorderSide(color: Color(0xFF0F766E), width: 1.5),
     ),
   );
 }
@@ -56,7 +56,10 @@ class AuthSheetScaffold extends StatelessWidget {
                     alignment: Alignment.bottomCenter,
                     child: Container(
                       width: double.infinity,
-                      height: size.height * heightFactor,
+                      constraints: BoxConstraints(
+                        minHeight: size.height * heightFactor,
+                        maxHeight: size.height * 0.92,
+                      ),
                       decoration: const BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.vertical(
@@ -64,7 +67,7 @@ class AuthSheetScaffold extends StatelessWidget {
                         ),
                       ),
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+                        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
                         child: Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 460),
@@ -101,7 +104,7 @@ class AuthSubmitButton extends StatelessWidget {
     return ElevatedButton(
       onPressed: isLoading ? null : onPressed,
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF3D5BDB),
+        backgroundColor: const Color(0xFF0F766E),
         foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(vertical: 14),
         shape: const StadiumBorder(),
@@ -142,7 +145,7 @@ class AuthSocialSection extends StatelessWidget {
         Text(
           title,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Color(0xFF9AA3B2)),
+          style: const TextStyle(color: Color(0xFF475569)),
         ),
         const SizedBox(height: 12),
         Row(

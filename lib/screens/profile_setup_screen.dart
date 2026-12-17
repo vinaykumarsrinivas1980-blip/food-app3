@@ -95,15 +95,17 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     });
 
     try {
-      final user = AuthService.currentUserOrNull;
-      if (user == null) {
+      final session = AuthService.currentSessionOrNull;
+      final effectiveUid =
+          session?.uid ?? (widget.authService != null ? widget.uid : null);
+      if (effectiveUid == null || effectiveUid.isEmpty) {
         throw Exception(
           'Please sign in again to finish setting up your profile.',
         );
       }
 
       await _authService.updateUserProfile(
-        uid: user.uid,
+        uid: effectiveUid,
         name: _nameController.text.trim(),
         age: int.parse(_ageController.text.trim()),
         weight: double.parse(_weightController.text.trim()),
@@ -256,6 +258,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         ),
                         const SizedBox(height: 16),
                         DropdownButtonFormField<String>(
+                          isExpanded: true,
                           initialValue: _selectedGoal,
                           decoration: const InputDecoration(
                             labelText: 'Primary goal',

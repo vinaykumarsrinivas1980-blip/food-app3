@@ -42,7 +42,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
     try {
       final identifier = Validators.normalizeIdentifier(_emailController.text);
-      final user = await _authService.signIn(
+      final user = await _authService.signInSession(
         identifier,
         _passwordController.text,
       );
@@ -67,7 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _signInWithGoogle() async {
     setState(() => _isLoading = true);
     try {
-      final user = await _authService.signInWithGoogle();
+      final user = await _authService.signInWithGoogleSession();
       if (!mounted) return;
       if (user == null) {
         _showSnackBar('Unable to sign in with Google right now.');
@@ -174,7 +174,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ? null
                       : () => Navigator.of(
                           context,
-                        ).pushNamed(AppRoutes.forgotPassword),
+                        ).pushNamed(AppRoutes.accountRecovery),
                   child: const Text(
                     'Forgot password?',
                     maxLines: 1,

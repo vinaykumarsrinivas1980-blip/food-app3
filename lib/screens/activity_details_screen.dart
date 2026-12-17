@@ -28,47 +28,18 @@ class ActivityDetailsScreen extends StatelessWidget {
     BuildContext context, {
     required int? currentGoal,
   }) async {
-    final controller = TextEditingController(
-      text: currentGoal == null ? '' : currentGoal.toString(),
-    );
-    final uid = AuthService.currentUserOrNull?.uid;
-
+    final uid = AuthService.currentSessionOrNull?.uid;
     final result = await showDialog<int>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Step goal'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Daily step goal',
-            hintText: 'Enter step goal',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final parsed = int.tryParse(controller.text.trim());
-              if (parsed == null || parsed < 0) {
-                Navigator.of(dialogContext).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Enter a valid step goal.')),
-                );
-                return;
-              }
-              Navigator.of(dialogContext).pop(parsed);
-            },
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (_) => _StepGoalDialog(
+        initialGoal: currentGoal,
+        onInvalidInput: () {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Enter a valid step goal.')),
+          );
+        },
       ),
     );
-
-    controller.dispose();
 
     if (result == null || uid == null) {
       return;
@@ -191,7 +162,7 @@ class ActivityDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = AuthService.currentUserOrNull;
+    final user = AuthService.currentSessionOrNull;
     if (user == null) {
       return const Scaffold(
         body: Center(child: Text('Please sign in to view your activity.')),
@@ -304,5 +275,63 @@ class ActivityDetailsScreen extends StatelessWidget {
       return '12 PM';
     }
     return '${index - 12} PM';
+  }
+}
+
+class _StepGoalDialog extends StatefulWidget {
+  const _StepGoalDialog({
+    required this.initialGoal,
+    required this.onInvalidInput,
+  });
+
+  final int? initialGoal;
+  final VoidCallback onInvalidInput;
+
+  @override
+  State<_StepGoalDialog> createState() => _StepGoalDialogState();
+}
+
+class _StepGoalDialogState extends State<_StepGoalDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialGoal == null ? '' : widget.initialGoal.toString(),
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Step goal'),
+      content: TextField(
+        controller: _controller,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          labelText: 'Daily step goal',
+          hintText: 'Enter step goal',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final parsed = int.tryParse(_controller.text.trim());
+            if (parsed == null || parsed < 0) {
+              Navigator.of(context).pop();
+              widget.onInvalidInput();
+              return;
+            }
+            Navigator.of(context).pop(parsed);
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
   }
 }

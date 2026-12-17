@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart' show User;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -27,7 +26,7 @@ class ActivityScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = AuthService.currentUserOrNull;
+    final user = AuthService.currentSessionOrNull;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F1EC),
@@ -69,7 +68,7 @@ class ActivityScreen extends StatelessWidget {
 
   Widget _buildActivityBody({
     required UserProfile? profile,
-    required User? user,
+    required AuthSession? user,
   }) {
     return StreamBuilder<StepsSnapshot>(
       stream: StepsService.instance.stepsStream,
