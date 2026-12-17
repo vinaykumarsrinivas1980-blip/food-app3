@@ -175,16 +175,20 @@ extension _StepsServiceStorage on StepsService {
     }
   }
 
-  void _updateHourly(StepCount event, {required int? previousSteps}) {
-    final time = event.timeStamp.toLocal();
+  void _updateHourly({
+    required int steps,
+    required DateTime timestamp,
+    required int? previousSteps,
+  }) {
+    final time = timestamp.toLocal();
     final eventDate = _formatDate(time);
     if (_hourlyDate != eventDate) {
       _hourlySteps = List<int>.filled(24, 0);
       _hourlyDate = eventDate;
     }
 
-    final rawDelta = previousSteps != null && event.steps >= previousSteps
-        ? event.steps - previousSteps
+    final rawDelta = previousSteps != null && steps >= previousSteps
+        ? steps - previousSteps
         : 0;
     final calibratedDelta = _applyCalibration(rawDelta);
     _hourlySteps[time.hour] = (_hourlySteps[time.hour] + calibratedDelta).clamp(
@@ -193,7 +197,7 @@ extension _StepsServiceStorage on StepsService {
     );
 
     final stepsToday = _baseline != null
-        ? _applyCalibration((event.steps - _baseline!).clamp(0, 999999))
+        ? _applyCalibration((steps - _baseline!).clamp(0, 999999))
         : 0;
     final currentSum = _hourlySteps.fold<int>(0, (s, v) => s + v);
     if (stepsToday > currentSum) {

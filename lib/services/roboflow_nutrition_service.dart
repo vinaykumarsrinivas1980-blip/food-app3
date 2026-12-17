@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../models/indian_meal_result.dart';
 import '../utils/app_logger.dart';
@@ -14,6 +14,9 @@ class RoboflowNutritionService {
 
   // Configurable backend URL. Defaults to local Express proxy backend or Cloud Run endpoint.
   static String backendUrl = 'http://127.0.0.1:3000/analyze-meal';
+
+  @visibleForTesting
+  static http.Client? httpClientForTesting;
 
   /// Analyzes image bytes (supports Web, Android, iOS, Windows).
   Future<IndianMealResult> analyzeMealBytes(
@@ -41,9 +44,11 @@ class RoboflowNutritionService {
             ),
           );
 
-        final streamedResponse = await request.send().timeout(
-          const Duration(seconds: 25),
-        );
+        final streamedResponse =
+            await (httpClientForTesting != null
+                    ? httpClientForTesting!.send(request)
+                    : request.send())
+                .timeout(const Duration(seconds: 25));
         final response = await http.Response.fromStream(streamedResponse);
 
         if (response.statusCode == 200) {
@@ -213,24 +218,28 @@ class RoboflowNutritionService {
       'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
     );
     try {
-      final response = await http
-          .post(
-            uri,
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': apiKey,
-            },
-            body: jsonEncode({
-              'contents': [
-                {'parts': parts},
-              ],
-              'generationConfig': {
-                'temperature': 0.2,
-                'responseMimeType': 'application/json',
-              },
-            }),
-          )
-          .timeout(const Duration(seconds: 15));
+      final body = jsonEncode({
+        'contents': [
+          {'parts': parts},
+        ],
+        'generationConfig': {
+          'temperature': 0.2,
+          'responseMimeType': 'application/json',
+        },
+      });
+      final headers = {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      };
+      final response =
+          await (httpClientForTesting != null
+                  ? httpClientForTesting!.post(
+                      uri,
+                      headers: headers,
+                      body: body,
+                    )
+                  : http.post(uri, headers: headers, body: body))
+              .timeout(const Duration(seconds: 15));
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return parseGeminiMealResponse(response.body);

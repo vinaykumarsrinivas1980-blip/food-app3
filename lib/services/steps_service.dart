@@ -234,6 +234,18 @@ class StepsService {
     );
   }
 
+  @visibleForTesting
+  Future<void> loadStoredStateForTesting({bool emitLiveSnapshot = true}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await _loadStoredState(prefs: prefs, emitLiveSnapshot: emitLiveSnapshot);
+  }
+
+  @visibleForTesting
+  Future<void> processStepSampleForTesting({
+    required int steps,
+    required DateTime timestamp,
+  }) => _processStepSample(steps: steps, timestamp: timestamp);
+
   void _handleStreamError(Object error) async {
     await _subscription?.cancel();
     _subscription = null;
@@ -247,6 +259,13 @@ class StepsService {
   }
 
   void _handleStepCount(StepCount event) async {
+    await _processStepSample(steps: event.steps, timestamp: event.timeStamp);
+  }
+
+  Future<void> _processStepSample({
+    required int steps,
+    required DateTime timestamp,
+  }) async {
     // If ESP32 Health Band is connected, preserve mobile readings unmutated
     if (ESP32HealthBandService.instance.currentData.isConnected) {
       return;
@@ -254,7 +273,7 @@ class StepsService {
 
     final prefs = await SharedPreferences.getInstance();
     final storedLastSteps = prefs.getInt(_lastStepsKey);
-    final currentSteps = event.steps;
+    final currentSteps = steps;
 
     // Avoid duplicate processing if background tracking already saved equal or higher step count
     if (storedLastSteps != null &&
@@ -265,7 +284,8 @@ class StepsService {
       return;
     }
 
-    final eventDate = _formatDate(event.timeStamp.toLocal());
+    final localTime = timestamp.toLocal();
+    final eventDate = _formatDate(localTime);
     final previousSteps =
         storedLastSteps != null && storedLastSteps > (_lastSteps ?? 0)
         ? storedLastSteps
@@ -295,7 +315,7 @@ class StepsService {
       StepsSnapshot(
         stepsToday: stepsToday,
         rawSteps: currentSteps,
-        lastUpdated: event.timeStamp.toLocal(),
+        lastUpdated: localTime,
         status: StepsStatus.live,
       ),
     );
@@ -304,7 +324,11 @@ class StepsService {
     _lastSteps = currentSteps;
     await prefs.setInt(_lastStepsKey, _lastSteps!);
 
-    _updateHourly(event, previousSteps: previousSteps);
+    _updateHourly(
+      steps: currentSteps,
+      timestamp: localTime,
+      previousSteps: previousSteps,
+    );
   }
 
   Future<void> dispose() async {

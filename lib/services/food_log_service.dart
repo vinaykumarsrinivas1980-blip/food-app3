@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/food_log_entry.dart';
@@ -143,6 +143,13 @@ class FoodLogService {
     _entries.removeWhere((entry) => entry.id == id);
     _controller.add(List<FoodLogEntry>.unmodifiable(_entries));
     unawaited(_persist());
+  }
+
+  @visibleForTesting
+  Future<void> resetAndReloadForTesting() async {
+    _loaded = false;
+    _entries = [];
+    await _ensureLoaded();
   }
 
   Future<void> _ensureLoaded() async {
